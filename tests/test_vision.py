@@ -8,6 +8,7 @@ from gil_replay.presence import detect_tcg_presence, normalize_viewport
 from gil_replay.vision import (
     TEMPLATE_SPECS,
     PhaseTemplateDetector,
+    _descriptor,
     aggregate_detections,
     detect_card_candidates,
     detect_dice,
@@ -19,6 +20,20 @@ from gil_replay.vision import (
 
 
 class VisionTests(unittest.TestCase):
+    def test_gray_descriptor_preserves_template_similarity(self) -> None:
+        for filename in ("reroll_5.jpg", "roll_result_5.jpg", "action_phase_5.jpg"):
+            with Image.open(Path(__file__).parent / "fixtures" / filename) as source:
+                frame = np.asarray(source.convert("RGB"))
+            for crop in (frame[15:120, 100:500], frame[::2, ::2]):
+                gray = Image.fromarray(crop).convert("L").resize((160, 48), Image.Resampling.BILINEAR)
+                values = np.asarray(gray, dtype=np.float32) / 255.0
+                dx = np.diff(values, axis=1, prepend=values[:, :1])
+                dy = np.diff(values, axis=0, prepend=values[:1, :])
+                legacy = np.sqrt(dx * dx + dy * dy).reshape(-1)
+                legacy /= np.linalg.norm(legacy)
+                self.assertGreater(float(np.dot(legacy, _descriptor(crop))), 0.9999)
+        self.assertFalse(np.any(_descriptor(np.empty((0, 0, 3), dtype=np.uint8))))
+
     def test_roll_screens_have_language_neutral_geometry(self) -> None:
         for filename, expected in (
             ("reroll_5.jpg", "reroll"),
