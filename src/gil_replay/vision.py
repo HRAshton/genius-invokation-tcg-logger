@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+import cv2
 import numpy as np
 from PIL import Image
 
@@ -85,7 +86,13 @@ def unzoom_to_reference(frame: np.ndarray, zoom: tuple[float, float]) -> np.ndar
 
 
 def _descriptor(image: np.ndarray, size: tuple[int, int] = (160, 48)) -> np.ndarray:
-    gray = Image.fromarray(image).convert("L").resize(size, Image.Resampling.BILINEAR)
+    # Cropped RGB arrays are usually strided. Passing them to Pillow first
+    # copies the full RGB crop; OpenCV converts directly into a compact gray
+    # buffer. Keep Pillow's antialiased resize for the existing descriptors.
+    if not image.size:
+        return np.zeros(size[0] * size[1], dtype=np.float32)
+    grayscale = image if image.ndim == 2 else cv2.cvtColor(image, cv2.COLOR_RGB2GRAY)
+    gray = Image.fromarray(grayscale).resize(size, Image.Resampling.BILINEAR)
     values = np.asarray(gray, dtype=np.float32) / 255.0
     gradient_x = np.diff(values, axis=1, prepend=values[:, :1])
     gradient_y = np.diff(values, axis=0, prepend=values[:1, :])
@@ -216,10 +223,13 @@ class PhaseTemplateDetector:
             self.templates[spec.label] = (spec, _descriptor(image))
 
     def scores(self, frame: np.ndarray) -> dict[str, float]:
-        return {
-            label: _similarity(_descriptor(_crop(frame, spec.bounds)), template)
-            for label, (spec, template) in self.templates.items()
-        }
+        descriptors: dict[tuple[float, float, float, float], np.ndarray] = {}
+        scores = {}
+        for label, (spec, template) in self.templates.items():
+            if spec.bounds not in descriptors:
+                descriptors[spec.bounds] = _descriptor(_crop(frame, spec.bounds))
+            scores[label] = _similarity(descriptors[spec.bounds], template)
+        return scores
 
     def detect(self, frame: np.ndarray) -> tuple[str | None, float, dict[str, float]]:
         scores = self.scores(frame)
@@ -235,8 +245,12 @@ class PhaseTemplateDetector:
         best_score = 0.0
         best_zoom: tuple[float, float] | None = None
         for zoom in CROP_HYPOTHESES:
+            descriptors: dict[tuple[float, float, float, float], np.ndarray] = {}
             for label, (spec, template) in self.templates.items():
-                candidate = _descriptor(_crop(frame, _zoomed_bounds(spec.bounds, zoom)))
+                bounds = _zoomed_bounds(spec.bounds, zoom)
+                if bounds not in descriptors:
+                    descriptors[bounds] = _descriptor(_crop(frame, bounds))
+                candidate = descriptors[bounds]
                 score = _similarity(candidate, template)
                 if score > best_score:
                     best_label, best_score, best_zoom = label, score, zoom
