@@ -381,6 +381,29 @@ example checks seals, file hashes and basic references only; use
 Proof paths are package-relative, and the directory must be transferred intact.
 No external consumer or game integration is certified by these tests.
 
+## Asset provenance and publication
+
+`ASSET_PROVENANCE.json` inventories tracked runtime recognition assets,
+test fixtures, and identified embedded image references, with pinned Git
+blob IDs and separate redistribution and privacy review status. No
+unreviewed entry is represented as licensed for redistribution.
+Prototype CI checks inventory coverage and identity; it does not grant rights.
+
+Before publishing a repository or distribution containing these assets,
+establish the original capture/source, obtain or document the rights basis,
+inspect the visual content for private information, and record the evidence
+and review decisions for each entry. Remove or replace assets that cannot
+be cleared. The release preflight is:
+
+```bash
+python tools/check_assets.py --require-approved
+```
+
+The external catalog cache, private recordings, and generated proof
+packages remain outside release artifacts. The inventory covers tracked
+asset files and the identified embedded reference source; it is not a
+substitute for inspecting source code for further embedded third-party data.
+
 ## Validation gates
 
 The GitHub Actions validation workflow runs the existing cross-platform

@@ -46,6 +46,8 @@ def check_distribution(directory: Path) -> None:
             name.partition("/")[2] for name in archive.getnames() if "/" in name
         }
     check_members(source_names)
+    if "ASSET_PROVENANCE.json" not in source_names:
+        raise ValueError("Asset provenance inventory missing from sdist")
     missing = {f"src/{asset}" for asset in assets} - source_names
     if missing:
         raise ValueError(f"Runtime assets missing from sdist: {sorted(missing)}")

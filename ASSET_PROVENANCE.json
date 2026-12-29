@@ -1,0 +1,1752 @@
+{
+  "schema_version": 1,
+  "description": "Inventory of tracked recognition assets, test fixtures, and identified source-embedded reference images. Git blob IDs pin the reviewed bytes. No asset is approved for redistribution by this inventory.",
+  "assets": [
+    {
+      "path": "src/gil_replay/assets/action_banners/du_plama-icon.png",
+      "git_blob_sha1": "1f049760b7dbd211619d61765392bea6c9c9aa70",
+      "scope": "runtime_asset",
+      "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "src/gil_replay/assets/action_banners/du_plama-text.png",
+      "git_blob_sha1": "28fecabc031dfdcf2e00d5dd9ec9fc16b625b68c",
+      "scope": "runtime_asset",
+      "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "src/gil_replay/assets/action_banners/floral_brush-icon.png",
+      "git_blob_sha1": "014ed6a2c7233367994ab99b8abb68f536989276",
+      "scope": "runtime_asset",
+      "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "src/gil_replay/assets/action_banners/floral_brush-text.png",
+      "git_blob_sha1": "3afbd72c6ff37bd7a60f57b29f36de7582f10793",
+      "scope": "runtime_asset",
+      "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "src/gil_replay/assets/action_banners/tengu_stormcall-icon.png",
+      "git_blob_sha1": "35eec4f49df194fe47aa51a21082adaabccf233d",
+      "scope": "runtime_asset",
+      "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "src/gil_replay/assets/action_banners/tengu_stormcall-text.png",
+      "git_blob_sha1": "16fdc7d0eb69f9b8c53afac2cba921bfe93c5768",
+      "scope": "runtime_asset",
+      "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "src/gil_replay/assets/action_banners/trump_card_kitty-icon.png",
+      "git_blob_sha1": "4d20b68b7cfd667df508960886104ef8b8503c06",
+      "scope": "runtime_asset",
+      "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "src/gil_replay/assets/action_banners/trump_card_kitty-text.png",
+      "git_blob_sha1": "709277b8aad27359dcfcbea7503bb765fef064fe",
+      "scope": "runtime_asset",
+      "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "src/gil_replay/assets/action_banners/vijnana_phala_mine-icon.png",
+      "git_blob_sha1": "0076541bfca79a314f4cfbf755a0442aeb524abf",
+      "scope": "runtime_asset",
+      "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "src/gil_replay/assets/action_banners/vijnana_phala_mine-text.png",
+      "git_blob_sha1": "add394ad3714564637bfab972de167ff6334745e",
+      "scope": "runtime_asset",
+      "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "src/gil_replay/assets/field-objects.npz",
+      "git_blob_sha1": "39828ae265eb99cee6602b9b67c6af21cfecc18c",
+      "scope": "runtime_asset",
+      "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "src/gil_replay/assets/phone/albedo-hp11.png",
+      "git_blob_sha1": "a0e7c8ff4291f5bc6e22c134fabc506fb0140a07",
+      "scope": "runtime_asset",
+      "provenance": "Phone UI calibration group; THIRD_PARTY_NOTICES.md describes local Gaja calibration fixtures, exact source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "src/gil_replay/assets/phone/enemy-badge-tens-2.png",
+      "git_blob_sha1": "51cef417fa79896ea65bfa69145780a2bf94d57e",
+      "scope": "runtime_asset",
+      "provenance": "Phone UI calibration group; THIRD_PARTY_NOTICES.md describes local Gaja calibration fixtures, exact source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "src/gil_replay/assets/phone/enemy-ko.png",
+      "git_blob_sha1": "1c4266b2608e402c4fcb4133890be9fc9c894bdc",
+      "scope": "runtime_asset",
+      "provenance": "Phone UI calibration group; THIRD_PARTY_NOTICES.md describes local Gaja calibration fixtures, exact source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "src/gil_replay/assets/phone/enemy11.png",
+      "git_blob_sha1": "c877eb7d91174c756d855cc015ac9182cc67e704",
+      "scope": "runtime_asset",
+      "provenance": "Phone UI calibration group; THIRD_PARTY_NOTICES.md describes local Gaja calibration fixtures, exact source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "src/gil_replay/assets/phone/enemy12.png",
+      "git_blob_sha1": "1a786058ff5d6fab94859eed05c8bf1cfb0bc090",
+      "scope": "runtime_asset",
+      "provenance": "Phone UI calibration group; THIRD_PARTY_NOTICES.md describes local Gaja calibration fixtures, exact source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "src/gil_replay/assets/phone/enemy13-active.png",
+      "git_blob_sha1": "d5633f46a2de4879dc73d07dccfb72d9e7b4dd5a",
+      "scope": "runtime_asset",
+      "provenance": "Phone UI calibration group; THIRD_PARTY_NOTICES.md describes local Gaja calibration fixtures, exact source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "src/gil_replay/assets/phone/enemy14-active.png",
+      "git_blob_sha1": "1770c80741a49bdaaad4161b76f2de9e5ba6a42d",
+      "scope": "runtime_asset",
+      "provenance": "Phone UI calibration group; THIRD_PARTY_NOTICES.md describes local Gaja calibration fixtures, exact source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "src/gil_replay/assets/phone/enemy16-active.png",
+      "git_blob_sha1": "dddeeed8c3a68d7393cffbcd627228824b3f111c",
+      "scope": "runtime_asset",
+      "provenance": "Phone UI calibration group; THIRD_PARTY_NOTICES.md describes local Gaja calibration fixtures, exact source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "src/gil_replay/assets/phone/enemy17-standby.png",
+      "git_blob_sha1": "ba85faa4310a3559724edc2a533efb556015d2a5",
+      "scope": "runtime_asset",
+      "provenance": "Phone UI calibration group; THIRD_PARTY_NOTICES.md describes local Gaja calibration fixtures, exact source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "src/gil_replay/assets/phone/enemy19-active.png",
+      "git_blob_sha1": "3d3d898f8599c60931022ac6b910137dd30983b5",
+      "scope": "runtime_asset",
+      "provenance": "Phone UI calibration group; THIRD_PARTY_NOTICES.md describes local Gaja calibration fixtures, exact source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "src/gil_replay/assets/phone/enemy2.png",
+      "git_blob_sha1": "df526b26a3a3e2af63bcf526f4cdfc78795704d0",
+      "scope": "runtime_asset",
+      "provenance": "Phone UI calibration group; THIRD_PARTY_NOTICES.md describes local Gaja calibration fixtures, exact source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "src/gil_replay/assets/phone/enemy20-kenki.png",
+      "git_blob_sha1": "5b339e39792cf70134ebb727915c0ee8ba1ffa22",
+      "scope": "runtime_asset",
+      "provenance": "Phone UI calibration group; THIRD_PARTY_NOTICES.md describes local Gaja calibration fixtures, exact source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "src/gil_replay/assets/phone/enemy3.png",
+      "git_blob_sha1": "9cc460cb23f14b7b0406c204410a5f9798311c3c",
+      "scope": "runtime_asset",
+      "provenance": "Phone UI calibration group; THIRD_PARTY_NOTICES.md describes local Gaja calibration fixtures, exact source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "src/gil_replay/assets/phone/enemy6-active.png",
+      "git_blob_sha1": "8835ad4a469344d305e8956bbfe803324da8eaf6",
+      "scope": "runtime_asset",
+      "provenance": "Phone UI calibration group; THIRD_PARTY_NOTICES.md describes local Gaja calibration fixtures, exact source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "src/gil_replay/assets/phone/enemy6-standby.png",
+      "git_blob_sha1": "99b9a51c456a22ad9105f94fcf4a3d61a9610105",
+      "scope": "runtime_asset",
+      "provenance": "Phone UI calibration group; THIRD_PARTY_NOTICES.md describes local Gaja calibration fixtures, exact source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "src/gil_replay/assets/phone/enemy6.png",
+      "git_blob_sha1": "c859d6f4e76d7908def49c49f815b5a83e7f57de",
+      "scope": "runtime_asset",
+      "provenance": "Phone UI calibration group; THIRD_PARTY_NOTICES.md describes local Gaja calibration fixtures, exact source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "src/gil_replay/assets/phone/enemy9-active.png",
+      "git_blob_sha1": "5e0acdddc4dc117174b1e3df6d726028a55b1c3d",
+      "scope": "runtime_asset",
+      "provenance": "Phone UI calibration group; THIRD_PARTY_NOTICES.md describes local Gaja calibration fixtures, exact source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "src/gil_replay/assets/phone/enemy9-standby.png",
+      "git_blob_sha1": "2d108a3c0160f7b7ac7ee1bfc379f6646f726b9a",
+      "scope": "runtime_asset",
+      "provenance": "Phone UI calibration group; THIRD_PARTY_NOTICES.md describes local Gaja calibration fixtures, exact source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "src/gil_replay/assets/phone/fixtures/forced-agent-selected.png",
+      "git_blob_sha1": "46eba86d90d6f6aa6635de0604f09643bcaa8127",
+      "scope": "runtime_asset",
+      "provenance": "Phone UI calibration group; THIRD_PARTY_NOTICES.md describes local Gaja calibration fixtures, exact source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "src/gil_replay/assets/phone/fixtures/forced-fatui-panel.png",
+      "git_blob_sha1": "0ea836c0a9dacbc2fc761de65f7e6e871fd4aa26",
+      "scope": "runtime_asset",
+      "provenance": "Phone UI calibration group; THIRD_PARTY_NOTICES.md describes local Gaja calibration fixtures, exact source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "src/gil_replay/assets/phone/fixtures/maziyar-hp1.png",
+      "git_blob_sha1": "25cb1785e73173c80a18f7d5a57d363d359d61b6",
+      "scope": "runtime_asset",
+      "provenance": "Phone UI calibration group; THIRD_PARTY_NOTICES.md describes local Gaja calibration fixtures, exact source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "src/gil_replay/assets/phone/fixtures/maziyar-hp3.png",
+      "git_blob_sha1": "716e78d6e2003b387e15be0aa13c2430a6e16102",
+      "scope": "runtime_asset",
+      "provenance": "Phone UI calibration group; THIRD_PARTY_NOTICES.md describes local Gaja calibration fixtures, exact source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "src/gil_replay/assets/phone/fixtures/maziyar-hp4-alt.png",
+      "git_blob_sha1": "fe61f4161af1ae12f79d30b0b2d762f29afa07f5",
+      "scope": "runtime_asset",
+      "provenance": "Phone UI calibration group; THIRD_PARTY_NOTICES.md describes local Gaja calibration fixtures, exact source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "src/gil_replay/assets/phone/fixtures/maziyar-hp4.png",
+      "git_blob_sha1": "c1864a0570e8c7afcea4de9b991ff5c632bcb7a1",
+      "scope": "runtime_asset",
+      "provenance": "Phone UI calibration group; THIRD_PARTY_NOTICES.md describes local Gaja calibration fixtures, exact source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "src/gil_replay/assets/phone/fixtures/maziyar-hp6.png",
+      "git_blob_sha1": "e5e10508fa8ee51f9bec0bd41c59ad399c0f9904",
+      "scope": "runtime_asset",
+      "provenance": "Phone UI calibration group; THIRD_PARTY_NOTICES.md describes local Gaja calibration fixtures, exact source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "src/gil_replay/assets/phone/fixtures/preview-cryo_hilichurl_shooter.png",
+      "git_blob_sha1": "288a055ec6660c572dceb696a4e20f69c950f337",
+      "scope": "runtime_asset",
+      "provenance": "Phone UI calibration group; THIRD_PARTY_NOTICES.md describes local Gaja calibration fixtures, exact source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "src/gil_replay/assets/phone/fixtures/preview-electro_abyss_mage.png",
+      "git_blob_sha1": "8efd05e6cf0502049bda89dc36f4611be293d5ae",
+      "scope": "runtime_asset",
+      "provenance": "Phone UI calibration group; THIRD_PARTY_NOTICES.md describes local Gaja calibration fixtures, exact source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "src/gil_replay/assets/phone/fixtures/preview-hydro_slime.png",
+      "git_blob_sha1": "785ce479a3fdc8f92283341bd5e8eb817bcd7545",
+      "scope": "runtime_asset",
+      "provenance": "Phone UI calibration group; THIRD_PARTY_NOTICES.md describes local Gaja calibration fixtures, exact source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "src/gil_replay/assets/phone/fixtures/preview-thunderaxe_mitachurl.png",
+      "git_blob_sha1": "49ef6aab1d737944592440050957543b30cd8922",
+      "scope": "runtime_asset",
+      "provenance": "Phone UI calibration group; THIRD_PARTY_NOTICES.md describes local Gaja calibration fixtures, exact source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "src/gil_replay/assets/phone/fixtures/preview-winged_dendroshroom.png",
+      "git_blob_sha1": "6a23f2a4a5d5bb70deba7ac0e2702300f48a822e",
+      "scope": "runtime_asset",
+      "provenance": "Phone UI calibration group; THIRD_PARTY_NOTICES.md describes local Gaja calibration fixtures, exact source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "src/gil_replay/assets/phone/fixtures/timaeus-hp4-active.png",
+      "git_blob_sha1": "82843e0a4134f95e181e0842ace7296d8c7f9b13",
+      "scope": "runtime_asset",
+      "provenance": "Phone UI calibration group; THIRD_PARTY_NOTICES.md describes local Gaja calibration fixtures, exact source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "src/gil_replay/assets/phone/fixtures/timaeus-hp4.png",
+      "git_blob_sha1": "3c574c8d45fdfd30bff043ec52b2b14e8caa087b",
+      "scope": "runtime_asset",
+      "provenance": "Phone UI calibration group; THIRD_PARTY_NOTICES.md describes local Gaja calibration fixtures, exact source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "src/gil_replay/assets/phone/fixtures/timaeus-hp8.png",
+      "git_blob_sha1": "a04544450309ce30d03a75a4a9964599b7e5d540",
+      "scope": "runtime_asset",
+      "provenance": "Phone UI calibration group; THIRD_PARTY_NOTICES.md describes local Gaja calibration fixtures, exact source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "src/gil_replay/assets/phone/hp6.png",
+      "git_blob_sha1": "d699cd6e81022e4c7eea6d54fcb6095c15dd961b",
+      "scope": "runtime_asset",
+      "provenance": "Phone UI calibration group; THIRD_PARTY_NOTICES.md describes local Gaja calibration fixtures, exact source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "src/gil_replay/assets/phone/oceanid-board-36.png",
+      "git_blob_sha1": "fdebc363473dda2947dbc94b96eea0aa2410cc53",
+      "scope": "runtime_asset",
+      "provenance": "Phone UI calibration group; THIRD_PARTY_NOTICES.md describes local Gaja calibration fixtures, exact source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "src/gil_replay/assets/phone/oceanid-board-40.png",
+      "git_blob_sha1": "15d5894e550bbea20860059d89a68d59caac00ff",
+      "scope": "runtime_asset",
+      "provenance": "Phone UI calibration group; THIRD_PARTY_NOTICES.md describes local Gaja calibration fixtures, exact source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "src/gil_replay/assets/phone/oceanid-board-alt.png",
+      "git_blob_sha1": "d3a22d8bb34ab35575b9d1750beee93b4649aa59",
+      "scope": "runtime_asset",
+      "provenance": "Phone UI calibration group; THIRD_PARTY_NOTICES.md describes local Gaja calibration fixtures, exact source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "src/gil_replay/assets/phone/oceanid-board.png",
+      "git_blob_sha1": "0421ce3995125aa4c6e503176e72e2abd1bed9b4",
+      "scope": "runtime_asset",
+      "provenance": "Phone UI calibration group; THIRD_PARTY_NOTICES.md describes local Gaja calibration fixtures, exact source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "src/gil_replay/assets/templates/action_phase.png",
+      "git_blob_sha1": "ff5792a01c792258db139f3931d77e7d759e05e0",
+      "scope": "runtime_asset",
+      "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "src/gil_replay/assets/templates/end_phase.png",
+      "git_blob_sha1": "4799d6822a0334597b1c7295632e4cac4c2f1ce7",
+      "scope": "runtime_asset",
+      "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "src/gil_replay/assets/templates/reroll.png",
+      "git_blob_sha1": "76de4af9c8689c441480a17dca906da466e98b88",
+      "scope": "runtime_asset",
+      "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "src/gil_replay/assets/templates/roll_result.png",
+      "git_blob_sha1": "476ff8e57cd9a5e7adb9e19720eabeea52816761",
+      "scope": "runtime_asset",
+      "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "src/gil_replay/assets/templates/starting_hand.png",
+      "git_blob_sha1": "fbcb1abb96d737f0dab3b225b91bedd2c5d6c45b",
+      "scope": "runtime_asset",
+      "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "src/gil_replay/assets/templates/victory.png",
+      "git_blob_sha1": "a3fad3975a756d32c492862b0894c70f87c46a03",
+      "scope": "runtime_asset",
+      "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "src/gil_replay/assets/video_auras.npz",
+      "git_blob_sha1": "ef47a9256e433a02b82ff9fc545c9ef4d4e2b32e",
+      "scope": "runtime_asset",
+      "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "src/gil_replay/assets/video_hp.npz",
+      "git_blob_sha1": "a5587b84f24ada993220080d67606c6636f7f891",
+      "scope": "runtime_asset",
+      "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "src/gil_replay/assets/widgets/aura-cryo-active.png",
+      "git_blob_sha1": "83039f8fceb66709c5ca985dfb906cd0e951c4e5",
+      "scope": "runtime_asset",
+      "provenance": "Phone UI calibration group; THIRD_PARTY_NOTICES.md describes local Gaja calibration fixtures, exact source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "src/gil_replay/assets/widgets/aura-cryo.png",
+      "git_blob_sha1": "e97c12743ab9bfa8cd79fb99db7ac5557fe11310",
+      "scope": "runtime_asset",
+      "provenance": "Phone UI calibration group; THIRD_PARTY_NOTICES.md describes local Gaja calibration fixtures, exact source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "src/gil_replay/assets/widgets/character-detail-anchors.npz",
+      "git_blob_sha1": "88d1387ee4ca1053b590508e108e89b772298693",
+      "scope": "runtime_asset",
+      "provenance": "Phone UI calibration group; THIRD_PARTY_NOTICES.md describes local Gaja calibration fixtures, exact source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "src/gil_replay/assets/widgets/confirm.png",
+      "git_blob_sha1": "d94f35dca459cf6ce6a7d7f53a2eb2d06ab55901",
+      "scope": "runtime_asset",
+      "provenance": "Phone UI calibration group; THIRD_PARTY_NOTICES.md describes local Gaja calibration fixtures, exact source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "src/gil_replay/assets/widgets/count-1.png",
+      "git_blob_sha1": "618ba50c6f5b3a0c634a770e1526158d7aa8612c",
+      "scope": "runtime_asset",
+      "provenance": "Phone UI calibration group; THIRD_PARTY_NOTICES.md describes local Gaja calibration fixtures, exact source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "src/gil_replay/assets/widgets/count-2.png",
+      "git_blob_sha1": "a5b4a7b7577896328e58b97f6ccf5fa39eca3ef4",
+      "scope": "runtime_asset",
+      "provenance": "Phone UI calibration group; THIRD_PARTY_NOTICES.md describes local Gaja calibration fixtures, exact source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "src/gil_replay/assets/widgets/defeated.png",
+      "git_blob_sha1": "7831598a4bb2b3ab69169e7ace635b35ad5f3f0f",
+      "scope": "runtime_asset",
+      "provenance": "Phone UI calibration group; THIRD_PARTY_NOTICES.md describes local Gaja calibration fixtures, exact source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "src/gil_replay/assets/widgets/duel-controls.npz",
+      "git_blob_sha1": "8a083ce9a90316763b0c673e2615b8685294899e",
+      "scope": "runtime_asset",
+      "provenance": "Phone UI calibration group; THIRD_PARTY_NOTICES.md describes local Gaja calibration fixtures, exact source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "src/gil_replay/assets/widgets/encounter-ui.json",
+      "git_blob_sha1": "d7c921d4f4441761919791e970cf76e125117b59",
+      "scope": "runtime_asset",
+      "provenance": "Phone UI calibration group; THIRD_PARTY_NOTICES.md describes local Gaja calibration fixtures, exact source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "src/gil_replay/assets/widgets/encounter-ui.npz",
+      "git_blob_sha1": "7ee724368ab895dbfc116430b4ae927d84ff316d",
+      "scope": "runtime_asset",
+      "provenance": "Phone UI calibration group; THIRD_PARTY_NOTICES.md describes local Gaja calibration fixtures, exact source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "src/gil_replay/assets/widgets/end.png",
+      "git_blob_sha1": "ca77825ecc1b3c88542bb025d31a6268eedc405a",
+      "scope": "runtime_asset",
+      "provenance": "Phone UI calibration group; THIRD_PARTY_NOTICES.md describes local Gaja calibration fixtures, exact source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "src/gil_replay/assets/widgets/hourglass.png",
+      "git_blob_sha1": "4764c84909f92dc87c6a68e03b7747f3d34fbf3d",
+      "scope": "runtime_asset",
+      "provenance": "Phone UI calibration group; THIRD_PARTY_NOTICES.md describes local Gaja calibration fixtures, exact source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "src/gil_replay/assets/widgets/hp-active-11.png",
+      "git_blob_sha1": "456fb72a57dd5067553f4fa1f961f4b0339f4805",
+      "scope": "runtime_asset",
+      "provenance": "Phone UI calibration group; THIRD_PARTY_NOTICES.md describes local Gaja calibration fixtures, exact source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "src/gil_replay/assets/widgets/hp-active-3.png",
+      "git_blob_sha1": "013d0f8fb87e2e39822febef2c2c214566030b52",
+      "scope": "runtime_asset",
+      "provenance": "Phone UI calibration group; THIRD_PARTY_NOTICES.md describes local Gaja calibration fixtures, exact source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "src/gil_replay/assets/widgets/hp-strip.png",
+      "git_blob_sha1": "d699cd6e81022e4c7eea6d54fcb6095c15dd961b",
+      "scope": "runtime_asset",
+      "provenance": "Phone UI calibration group; THIRD_PARTY_NOTICES.md describes local Gaja calibration fixtures, exact source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "src/gil_replay/assets/widgets/kenki-preview.npz",
+      "git_blob_sha1": "48bf6893c0de70f68439a3fee6f646deab6c2b51",
+      "scope": "runtime_asset",
+      "provenance": "Phone UI calibration group; THIRD_PARTY_NOTICES.md describes local Gaja calibration fixtures, exact source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "src/gil_replay/assets/widgets/panel-bottom.png",
+      "git_blob_sha1": "513f027686fd3323ba89879e0d72dcdde3a50d2b",
+      "scope": "runtime_asset",
+      "provenance": "Phone UI calibration group; THIRD_PARTY_NOTICES.md describes local Gaja calibration fixtures, exact source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "src/gil_replay/assets/widgets/panel-top.png",
+      "git_blob_sha1": "1c4357879e9b309f1ac5366b46323df26236fb8a",
+      "scope": "runtime_asset",
+      "provenance": "Phone UI calibration group; THIRD_PARTY_NOTICES.md describes local Gaja calibration fixtures, exact source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "src/gil_replay/assets/widgets/portraits.png",
+      "git_blob_sha1": "2f917a040464f5794e06e39f7e6d524a25ccb2ef",
+      "scope": "runtime_asset",
+      "provenance": "Phone UI calibration group; THIRD_PARTY_NOTICES.md describes local Gaja calibration fixtures, exact source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "src/gil_replay/assets/widgets/prince-dialogue.npz",
+      "git_blob_sha1": "da74e43a3a11fd599d4dbdf28020ea75bc95f630",
+      "scope": "runtime_asset",
+      "provenance": "Phone UI calibration group; THIRD_PARTY_NOTICES.md describes local Gaja calibration fixtures, exact source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "src/gil_replay/assets/widgets/prince-options.npz",
+      "git_blob_sha1": "168b70b653771656e76e01447c27d74757584afb",
+      "scope": "runtime_asset",
+      "provenance": "Phone UI calibration group; THIRD_PARTY_NOTICES.md describes local Gaja calibration fixtures, exact source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "src/gil_replay/assets/widgets/pvp-hourglass.png",
+      "git_blob_sha1": "cff7bc379999620d9ec7134f0fdc625fbcf689f5",
+      "scope": "runtime_asset",
+      "provenance": "Phone UI calibration group; THIRD_PARTY_NOTICES.md describes local Gaja calibration fixtures, exact source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "src/gil_replay/assets/widgets/roll.png",
+      "git_blob_sha1": "5d2d31429d61f2db994d26c848d8e3a8713b1821",
+      "scope": "runtime_asset",
+      "provenance": "Phone UI calibration group; THIRD_PARTY_NOTICES.md describes local Gaja calibration fixtures, exact source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "src/gil_replay/assets/widgets/screen-regions.json",
+      "git_blob_sha1": "5c9680e8cfc9fd7239cd11fe841afd229cc96fca",
+      "scope": "runtime_asset",
+      "provenance": "Phone UI calibration group; THIRD_PARTY_NOTICES.md describes local Gaja calibration fixtures, exact source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "src/gil_replay/assets/widgets/screen-regions.npz",
+      "git_blob_sha1": "9787aa4089543669877058fe25a958ebb379e9a1",
+      "scope": "runtime_asset",
+      "provenance": "Phone UI calibration group; THIRD_PARTY_NOTICES.md describes local Gaja calibration fixtures, exact source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "src/gil_replay/assets/widgets/selection-detail.npz",
+      "git_blob_sha1": "af362307d94d42d1ce28eb1a3ddd9b732e4ff81f",
+      "scope": "runtime_asset",
+      "provenance": "Phone UI calibration group; THIRD_PARTY_NOTICES.md describes local Gaja calibration fixtures, exact source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "src/gil_replay/assets/widgets/selection-make-active.png",
+      "git_blob_sha1": "517d3f383519779d6071a9f612ab1f133a8b694b",
+      "scope": "runtime_asset",
+      "provenance": "Phone UI calibration group; THIRD_PARTY_NOTICES.md describes local Gaja calibration fixtures, exact source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "src/gil_replay/assets/widgets/selection-panel-edge.png",
+      "git_blob_sha1": "ddebb3ed23fb41d397f4c56fa70a88626f556ad2",
+      "scope": "runtime_asset",
+      "provenance": "Phone UI calibration group; THIRD_PARTY_NOTICES.md describes local Gaja calibration fixtures, exact source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "src/gil_replay/assets/widgets/skills.png",
+      "git_blob_sha1": "48bc1c2064f087d81f6e2efb751b8bde52bb124c",
+      "scope": "runtime_asset",
+      "provenance": "Phone UI calibration group; THIRD_PARTY_NOTICES.md describes local Gaja calibration fixtures, exact source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "src/gil_replay/assets/widgets/surrender-ui.json",
+      "git_blob_sha1": "9af35a02c2fd01a32ca6770394556b3407ae7e5b",
+      "scope": "runtime_asset",
+      "provenance": "Phone UI calibration group; THIRD_PARTY_NOTICES.md describes local Gaja calibration fixtures, exact source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "src/gil_replay/assets/widgets/surrender-ui.npz",
+      "git_blob_sha1": "a068011ce54cca635db8b3829a385fc62ca13042",
+      "scope": "runtime_asset",
+      "provenance": "Phone UI calibration group; THIRD_PARTY_NOTICES.md describes local Gaja calibration fixtures, exact source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "src/gil_replay/assets/widgets/switch.png",
+      "git_blob_sha1": "b0155abe64a7705e0d916ee460ae6acad1502414",
+      "scope": "runtime_asset",
+      "provenance": "Phone UI calibration group; THIRD_PARTY_NOTICES.md describes local Gaja calibration fixtures, exact source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "src/gil_replay/assets/widgets/tavern-kenki.npz",
+      "git_blob_sha1": "c4657d54e98f5f49d2bc8baac59720ddda86a96a",
+      "scope": "runtime_asset",
+      "provenance": "Phone UI calibration group; THIRD_PARTY_NOTICES.md describes local Gaja calibration fixtures, exact source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "src/gil_replay/assets/widgets/tune.png",
+      "git_blob_sha1": "ff967670ad6783d2705431fb93244c7e958d9b89",
+      "scope": "runtime_asset",
+      "provenance": "Phone UI calibration group; THIRD_PARTY_NOTICES.md describes local Gaja calibration fixtures, exact source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "src/gil_replay/assets/widgets/win-header.png",
+      "git_blob_sha1": "03dd078f1d9272a232cb9bfe9f3cb92d20acead1",
+      "scope": "runtime_asset",
+      "provenance": "Phone UI calibration group; THIRD_PARTY_NOTICES.md describes local Gaja calibration fixtures, exact source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "src/gil_replay/assets/widgets/world-prince.npz",
+      "git_blob_sha1": "6506cd68b2339bcee7407f3910dd9a1c22b37610",
+      "scope": "runtime_asset",
+      "provenance": "Phone UI calibration group; THIRD_PARTY_NOTICES.md describes local Gaja calibration fixtures, exact source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "src/gil_replay/phone_enemy.py",
+      "git_blob_sha1": "e1937b23a3d761ec09571efab0f9adda745006dc",
+      "scope": "embedded_reference",
+      "provenance": "Source-embedded phone enemy digit and barrier references; exact source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "tests/fixtures/action_phase_5.jpg",
+      "git_blob_sha1": "d18cde69d3c818f0e5042dca12ccc48c04f7929a",
+      "scope": "test_fixture",
+      "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "tests/fixtures/encounter/deck-cards20.png",
+      "git_blob_sha1": "109d874bb1258dd34453a15278ac308c7e5be4ac",
+      "scope": "test_fixture",
+      "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "tests/fixtures/encounter/deck-invalid20.png",
+      "git_blob_sha1": "bd729b7213a0e03507a2fd5baff0ec3e1b19722c",
+      "scope": "test_fixture",
+      "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "tests/fixtures/encounter/deck-selector20.png",
+      "git_blob_sha1": "a2ff833ab9a8d4b2f66fda66bd712d211bf4258c",
+      "scope": "test_fixture",
+      "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "tests/fixtures/encounter/deck-team-120.png",
+      "git_blob_sha1": "3576b669a095237702d99d34087ac2746d5f530b",
+      "scope": "test_fixture",
+      "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "tests/fixtures/encounter/duel-challenge-prebattle.png",
+      "git_blob_sha1": "a33e71f3b3e3de76cf06bf7acc9a0f015727d5e7",
+      "scope": "test_fixture",
+      "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "tests/fixtures/encounter/duel-initial-roster.png",
+      "git_blob_sha1": "65a93825d89e3a01fb97d2b601d49dc43da67244",
+      "scope": "test_fixture",
+      "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "tests/fixtures/encounter/encounter-dialogue-options20.png",
+      "git_blob_sha1": "6efa6ab2b0fc4094328b8b67d32202a052a5a3d9",
+      "scope": "test_fixture",
+      "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "tests/fixtures/encounter/encounter-dialogue20.png",
+      "git_blob_sha1": "744161f109f401d3e1d3de19ef66145a0a266e79",
+      "scope": "test_fixture",
+      "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "tests/fixtures/encounter/encounter-friendly20.png",
+      "git_blob_sha1": "b751a48efa47ef45191d49e38d63b05acbe94261",
+      "scope": "test_fixture",
+      "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "tests/fixtures/encounter/encounter-team20.png",
+      "git_blob_sha1": "bed6a161245542d83990b7918fab5d7f66bd2fc4",
+      "scope": "test_fixture",
+      "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "tests/fixtures/encounter/kenki_preview.png",
+      "git_blob_sha1": "b1fb416256d795cec79eedb682c56c27c8e16ef4",
+      "scope": "test_fixture",
+      "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "tests/fixtures/encounter/prince_dialogue.png",
+      "git_blob_sha1": "f090a3ef352f5fa42ef79820f35bad95875f176a",
+      "scope": "test_fixture",
+      "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "tests/fixtures/encounter/prince_options.png",
+      "git_blob_sha1": "51fc1b42ea8def2fbbd8b9cf0ec9c32a83820260",
+      "scope": "test_fixture",
+      "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "tests/fixtures/encounter/roll_white_omni.png",
+      "git_blob_sha1": "cbe0a38c516d3bbe968c517de648bb3b657e3478",
+      "scope": "test_fixture",
+      "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "tests/fixtures/encounter/selection_detail.png",
+      "git_blob_sha1": "4355505265dbb591bdf70719d591efaabab96b5e",
+      "scope": "test_fixture",
+      "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "tests/fixtures/encounter/selection_rhodeia.png",
+      "git_blob_sha1": "bd0b4442101e0ab1f4dab08dd3c5040a1d1f8091",
+      "scope": "test_fixture",
+      "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "tests/fixtures/encounter/surrender_confirm.png",
+      "git_blob_sha1": "7fb608383c7f4de7be87816266762b7db72cc8da",
+      "scope": "test_fixture",
+      "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "tests/fixtures/encounter/surrender_menu.png",
+      "git_blob_sha1": "ffb8dd1b090b007577384dc104f528e4b34c24cd",
+      "scope": "test_fixture",
+      "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "tests/fixtures/encounter/tavern_kenki.png",
+      "git_blob_sha1": "5cba4352d9f78bf305265cf2081b86635989507e",
+      "scope": "test_fixture",
+      "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "tests/fixtures/encounter/world_prince.png",
+      "git_blob_sha1": "bb3722272472b3b82c8a6971c3453293f505b41c",
+      "scope": "test_fixture",
+      "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "tests/fixtures/equipment-confirm-reference.png",
+      "git_blob_sha1": "2b44f52f1cb8ac76cc14e07a0a10320d9c33f9b9",
+      "scope": "test_fixture",
+      "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "tests/fixtures/migration/deck-cards20.png",
+      "git_blob_sha1": "109d874bb1258dd34453a15278ac308c7e5be4ac",
+      "scope": "test_fixture",
+      "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "tests/fixtures/migration/deck-slot-320.png",
+      "git_blob_sha1": "980bb1f105ee9d1396bb014756ca92832e374182",
+      "scope": "test_fixture",
+      "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "tests/fixtures/migration/encounter-cryo-aura20.png",
+      "git_blob_sha1": "4d4b7811b1c52153f2268b3b12cbec565640f698",
+      "scope": "test_fixture",
+      "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "tests/fixtures/migration/encounter-mona-serious20.png",
+      "git_blob_sha1": "a3aa30b2682a5e00af5f9f6e9357b717028924ad",
+      "scope": "test_fixture",
+      "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "tests/fixtures/migration/hand-expanded20.png",
+      "git_blob_sha1": "940ab9e9111a0156edee5cf27019cbdcf594a5c2",
+      "scope": "test_fixture",
+      "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "tests/fixtures/migration/hand-opening20.png",
+      "git_blob_sha1": "7560837467dfd7948fdd098acfd5f9d21ad3e4e0",
+      "scope": "test_fixture",
+      "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "tests/fixtures/migration/hand-seven20.png",
+      "git_blob_sha1": "ea605dade4e27c7ae07d04d675d686187f9bcbb2",
+      "scope": "test_fixture",
+      "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "tests/fixtures/migration/legacy-action.png",
+      "git_blob_sha1": "e58caa8eeadaa3e0e7620b070db50515565e2d89",
+      "scope": "test_fixture",
+      "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "tests/fixtures/migration/opponent-preview20.png",
+      "git_blob_sha1": "a4b874e05e6789f3567121126831c29b4ac86a4a",
+      "scope": "test_fixture",
+      "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "tests/fixtures/migration/prebattle20.png",
+      "git_blob_sha1": "2c69c60ccd4611760d5d77b812042fd243cee0cc",
+      "scope": "test_fixture",
+      "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "tests/fixtures/migration/selection-new20.png",
+      "git_blob_sha1": "67cb62d8f50bb29bbf8727acaf2077afe9a43ad3",
+      "scope": "test_fixture",
+      "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "tests/fixtures/migration/selection-opening-field.png",
+      "git_blob_sha1": "1a0ad1fe5811f82f9432bde7c6e550c11c9528e4",
+      "scope": "test_fixture",
+      "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "tests/fixtures/migration/victory20.png",
+      "git_blob_sha1": "e4e9642bdc273eab5470187dcd26ae3d89a8c4ac",
+      "scope": "test_fixture",
+      "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "tests/fixtures/opening-glow-hand.png",
+      "git_blob_sha1": "d1540f8cefdc195808a6cbbb45dfe0427f87b45f",
+      "scope": "test_fixture",
+      "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "tests/fixtures/opening-glow-preview-a.png",
+      "git_blob_sha1": "4943c1c87d373718d64a832cab9ccd0bbcfbf948",
+      "scope": "test_fixture",
+      "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "tests/fixtures/opening-glow-preview-b.png",
+      "git_blob_sha1": "e17dfbfa322fb7f53d1448b7368970924050694f",
+      "scope": "test_fixture",
+      "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "tests/fixtures/own-knockout.png",
+      "git_blob_sha1": "25718b2ef0bdf091d46026d5b17ed84b4e85eb79",
+      "scope": "test_fixture",
+      "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "tests/fixtures/phone-active-fischl-border.png",
+      "git_blob_sha1": "0d2b3dbbe0e81bd4751e7094af2d2525d8e59524",
+      "scope": "test_fixture",
+      "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "tests/fixtures/phone-character-detail-shimmer.png",
+      "git_blob_sha1": "a8a43465dd76a89522e99b60511c1237bef7a6c2",
+      "scope": "test_fixture",
+      "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "tests/fixtures/phone-character-detail.png",
+      "git_blob_sha1": "f938eecf7197cdb75fdb9cca660a92a277da94cb",
+      "scope": "test_fixture",
+      "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "tests/fixtures/phone-enemy-four.png",
+      "git_blob_sha1": "9fe9df6a3aa46c2d21b97809e17e2002d5ea22b8",
+      "scope": "test_fixture",
+      "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "tests/fixtures/phone-enemy-kenki-13.png",
+      "git_blob_sha1": "65cda456dc0ffb4a8877fa0d2219bea80f17ee89",
+      "scope": "test_fixture",
+      "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "tests/fixtures/phone-enemy-kenki-14.png",
+      "git_blob_sha1": "f8a3701d47097aac50039176b6e41d87916f2cc7",
+      "scope": "test_fixture",
+      "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "tests/fixtures/phone-enemy-kenki-16.png",
+      "git_blob_sha1": "3f073f973fe7e8440e26543e091e3d010b132312",
+      "scope": "test_fixture",
+      "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "tests/fixtures/phone-enemy-kenki-17.png",
+      "git_blob_sha1": "5fb62fe7bd2b7e22620ae048d4166bb13a85a9a1",
+      "scope": "test_fixture",
+      "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "tests/fixtures/phone-enemy-kenki-19.png",
+      "git_blob_sha1": "4be35b6b5a4e132f20748e97109b511adfa70d4f",
+      "scope": "test_fixture",
+      "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "tests/fixtures/phone-enemy-kenki.png",
+      "git_blob_sha1": "a04f770dd455d7f266643af46483b8fc2734c2b9",
+      "scope": "test_fixture",
+      "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "tests/fixtures/phone-enemy-ko.png",
+      "git_blob_sha1": "9ffb8912f011c979b40dfcb0b5f0dc3dcbd34054",
+      "scope": "test_fixture",
+      "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "tests/fixtures/phone-enemy-single-24-crop.png",
+      "git_blob_sha1": "1effeabc0eb278d9e058499489ebfe827c1651c4",
+      "scope": "test_fixture",
+      "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "tests/fixtures/phone-enemy-single-pyro-23-crop.png",
+      "git_blob_sha1": "0361be7a1cef27da0e31a5cf0c38192ee9baaa7a",
+      "scope": "test_fixture",
+      "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "tests/fixtures/phone-enemy-single-unreadable-crop.png",
+      "git_blob_sha1": "69e0f301c989f2d39d841e0de3abb9cb93de5ddd",
+      "scope": "test_fixture",
+      "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "tests/fixtures/phone-enemy-three-eleven.png",
+      "git_blob_sha1": "d036609922294bf4541ba3d205e033232f49280f",
+      "scope": "test_fixture",
+      "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "tests/fixtures/phone-enemy-three-right.png",
+      "git_blob_sha1": "7d2b77fa281097e5fb14c8b16fe65aabb3b8954a",
+      "scope": "test_fixture",
+      "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "tests/fixtures/phone-enemy-two-ko.png",
+      "git_blob_sha1": "907d172121ddf0bbe0c297987fce1ea70eb43c04",
+      "scope": "test_fixture",
+      "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "tests/fixtures/phone-enemy-two.png",
+      "git_blob_sha1": "d3ee8510d56e73883b90a59ba8fecc588f9c07c1",
+      "scope": "test_fixture",
+      "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "tests/fixtures/phone-fischl.png",
+      "git_blob_sha1": "80c1cd5c43fd05ad1241430c08e64c2b4f00e7fd",
+      "scope": "test_fixture",
+      "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "tests/fixtures/phone-preview-four.png",
+      "git_blob_sha1": "af28dcc2b0bfa132a805a79132b3d9171abcce70",
+      "scope": "test_fixture",
+      "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "tests/fixtures/phone-preview-panel.png",
+      "git_blob_sha1": "0e5cb9375cdd440785c277fc69e16842e42fd296",
+      "scope": "test_fixture",
+      "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "tests/fixtures/phone-preview-timaeus.png",
+      "git_blob_sha1": "4e78d156abd06fa73c531154fa19a5285fc9ba0b",
+      "scope": "test_fixture",
+      "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "tests/fixtures/phone-preview-two-unknown.png",
+      "git_blob_sha1": "9171c83e4d3bbcfd6be964f6eef670788fe2bc9b",
+      "scope": "test_fixture",
+      "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "tests/fixtures/phone-preview.png",
+      "git_blob_sha1": "644f1c4b2d9a957ebecd3ddcc70fb2d881d10163",
+      "scope": "test_fixture",
+      "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "tests/fixtures/phone-rhodeia.png",
+      "git_blob_sha1": "3d435b4a5c1b4163523c76650e3d0b002378baec",
+      "scope": "test_fixture",
+      "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "tests/fixtures/reroll_5.jpg",
+      "git_blob_sha1": "5e5b0ceb7bfc6a6de1bf48d5e5b3cd2f4d4b1cc0",
+      "scope": "test_fixture",
+      "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "tests/fixtures/roll_result_004.jpg",
+      "git_blob_sha1": "9ef67786a74a4ace7f29bc528e4d0ffaed2c6dee",
+      "scope": "test_fixture",
+      "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "tests/fixtures/roll_result_5.jpg",
+      "git_blob_sha1": "8913eb134cfbd98dc3e4e42665d47377955ff5c2",
+      "scope": "test_fixture",
+      "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "tests/fixtures/video_actions/2-100.png",
+      "git_blob_sha1": "3c0e6f375fee9daf29ff8ccea8ac5763200f08ad",
+      "scope": "test_fixture",
+      "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "tests/fixtures/video_actions/2-130.png",
+      "git_blob_sha1": "fc74950dd6fbfdb8113b28fdc8a3400b6ad4ccd1",
+      "scope": "test_fixture",
+      "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "tests/fixtures/video_actions/2-205.png",
+      "git_blob_sha1": "61590877621bf58c90646fa317d8aaef5f2d2b90",
+      "scope": "test_fixture",
+      "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "tests/fixtures/video_actions/2-85.png",
+      "git_blob_sha1": "5756a7efc35a417dfe4e93173c3f5b7e3120c4aa",
+      "scope": "test_fixture",
+      "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "tests/fixtures/video_actions/2-after.png",
+      "git_blob_sha1": "c6a643ec0ab625138e2eb38c74dcd37f9731512e",
+      "scope": "test_fixture",
+      "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "tests/fixtures/video_actions/2-banner-test.png",
+      "git_blob_sha1": "5fd9f63d2cf3805d10074bd720a3a72e217d70a6",
+      "scope": "test_fixture",
+      "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "tests/fixtures/video_actions/3-290.png",
+      "git_blob_sha1": "5050f3be6f262073a1a6cd5bb90441a62e73f7c1",
+      "scope": "test_fixture",
+      "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "tests/fixtures/video_actions/3-after.png",
+      "git_blob_sha1": "c0a33f98cc3270099b0fdbb9c36357624d1b07d7",
+      "scope": "test_fixture",
+      "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "tests/fixtures/video_actions/3-banner-test.png",
+      "git_blob_sha1": "631b99bf453edd907cf6e8a3ea99bc76e94e6699",
+      "scope": "test_fixture",
+      "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "tests/fixtures/video_actions/3-before.png",
+      "git_blob_sha1": "f7f066610806d876ae6936aebef270d34ba4fa91",
+      "scope": "test_fixture",
+      "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "tests/fixtures/video_actions/3-tooltip.png",
+      "git_blob_sha1": "dcd8a708ff8babbeaf2cc60ef029e48a477bd2b6",
+      "scope": "test_fixture",
+      "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "tests/fixtures/video_actions/4-after.png",
+      "git_blob_sha1": "8b4611a785a9b957f1bf5d3c967faa2e1c88dba0",
+      "scope": "test_fixture",
+      "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "tests/fixtures/video_actions/4-banner-ref.png",
+      "git_blob_sha1": "e9026a09a24d628671150e5c2d8cf1e9538e7780",
+      "scope": "test_fixture",
+      "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "tests/fixtures/video_actions/4-banner-test.png",
+      "git_blob_sha1": "ad89b87a877c4e5d37b9671c3197e0a89a587b2c",
+      "scope": "test_fixture",
+      "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "tests/fixtures/video_actions/4-before.png",
+      "git_blob_sha1": "b263317817e91bec1526fd89e98b224caf30e951",
+      "scope": "test_fixture",
+      "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "tests/fixtures/video_actions/4-du-holdout.png",
+      "git_blob_sha1": "c907fd97c19b65470bee025688699c9fda988bd0",
+      "scope": "test_fixture",
+      "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "tests/fixtures/video_actions/4-du-plama.png",
+      "git_blob_sha1": "38fded6b64b10c1d7b715cbee6a96a615d5a4e34",
+      "scope": "test_fixture",
+      "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "tests/fixtures/video_actions/4-kitty-holdout.png",
+      "git_blob_sha1": "306421b7de97d92e05f8caea0939bea592dd4999",
+      "scope": "test_fixture",
+      "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "tests/fixtures/video_actions/4-kitty-next.png",
+      "git_blob_sha1": "bd720e89e69a9eedf6d8c60025e94c856bbf6bb9",
+      "scope": "test_fixture",
+      "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "tests/fixtures/video_actions/4-kitty.png",
+      "git_blob_sha1": "ec54d47152fbd54520be66692f845e1f2fcf19a4",
+      "scope": "test_fixture",
+      "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "tests/fixtures/video_actions/4-tooltip.png",
+      "git_blob_sha1": "42a18dc9d812030b02fbe7f82188527f8440ddbf",
+      "scope": "test_fixture",
+      "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "tests/fixtures/video_actions/5-40.png",
+      "git_blob_sha1": "124f2ea59e3233d9da36f2997548ac75abe1d00d",
+      "scope": "test_fixture",
+      "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "tests/fixtures/video_actions/5-85.png",
+      "git_blob_sha1": "b433ed9f99f7204d7265255cd0b81aae99d20759",
+      "scope": "test_fixture",
+      "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "tests/fixtures/video_actions/6-310.png",
+      "git_blob_sha1": "e533fb679dc9428d588ea883ba65be56cbea5909",
+      "scope": "test_fixture",
+      "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "tests/fixtures/video_actions/6-40.png",
+      "git_blob_sha1": "a36d80c08e08d568218237fc73bf4eecbfe9c627",
+      "scope": "test_fixture",
+      "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "tests/fixtures/video_actions/7-after.png",
+      "git_blob_sha1": "e0d8c8bce676c1cdd8b2b95c9f9932ef36654e59",
+      "scope": "test_fixture",
+      "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "tests/fixtures/video_actions/7-banner-ref.png",
+      "git_blob_sha1": "36cabd2e80e56dfe7fd11ade4ac0cce70ba5e5a5",
+      "scope": "test_fixture",
+      "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "tests/fixtures/video_actions/7-banner-test.png",
+      "git_blob_sha1": "51e00f7fc133be49e3ca5d655ca78f5e6bd0726c",
+      "scope": "test_fixture",
+      "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "tests/fixtures/video_actions/7-before.png",
+      "git_blob_sha1": "615641ab476e42a7ced9e002a74fcc32c8bdfa01",
+      "scope": "test_fixture",
+      "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "tests/fixtures/video_actions/7-mine-holdout.png",
+      "git_blob_sha1": "2d36ce2286c8b5c0917feb5e3952df4e3cca67ec",
+      "scope": "test_fixture",
+      "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "tests/fixtures/video_actions/7-mine-next.png",
+      "git_blob_sha1": "e9e135f2c5c417b6391ae7e46b10d99cea250efb",
+      "scope": "test_fixture",
+      "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "tests/fixtures/video_actions/7-mine.png",
+      "git_blob_sha1": "0cc0859fd5050859c771b3ee743d510a189eb880",
+      "scope": "test_fixture",
+      "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "tests/fixtures/video_actions/7-tooltip.png",
+      "git_blob_sha1": "46da06efb0f161186721c862b7ec14d42cf92474",
+      "scope": "test_fixture",
+      "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    }
+  ]
+}

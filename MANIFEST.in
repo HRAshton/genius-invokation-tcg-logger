@@ -1,5 +1,6 @@
 include CHANGELOG.md
 include THIRD_PARTY_NOTICES.md
+include ASSET_PROVENANCE.json
 include catalog/example.catalog.json
 include catalog/catalog.schema.json
 prune catalog/local-snapshot
