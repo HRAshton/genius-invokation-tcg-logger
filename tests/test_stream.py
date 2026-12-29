@@ -18,6 +18,7 @@ from gil_replay.stream import (
     PhaseSegmenter,
     StreamFrameAnalyzer,
     _peak_rss_bytes,
+    _safe_source_label,
     _windows_desktop_capture_source,
     run_stream_logger,
 )
@@ -63,6 +64,19 @@ class StreamBoundaryTests(unittest.TestCase):
             self.assertIsNone(_windows_desktop_capture_source("recording.mp4"))
         with patch("gil_replay.stream.os.name", "posix"):
             self.assertIsNone(_windows_desktop_capture_source("desktop"))
+
+    def test_source_label_omits_credentials_and_remote_resource(self) -> None:
+        for source, expected in (
+            ("rtmp://user:pass@example.invalid/live/private-key?token=secret#fragment",
+             "rtmp://example.invalid"),
+            ("https://example.invalid:8443/private.m3u8?token=secret",
+             "https://example.invalid:8443"),
+            ("rtsp://user:pass@[::1]:8554/secret", "rtsp://[::1]:8554"),
+            ("rtmp://example.invalid:bad/secret", "remote-source"),
+            ("recordings/fixture.mkv", "fixture.mkv"),
+        ):
+            with self.subTest(source=source):
+                self.assertEqual(_safe_source_label(source), expected)
 
     def test_stream_summary_records_runtime_metrics(self) -> None:
         with TemporaryDirectory(dir=Path(__file__).parent) as temporary:

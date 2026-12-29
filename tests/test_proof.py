@@ -271,7 +271,7 @@ class ProofTests(unittest.TestCase):
                 match_number=1,
                 observer_id="player",
                 opponent_id="opponent",
-                source="rtmp://example.invalid/live?secret=value",
+                source="rtmp://example.invalid/live/private-key?secret=value",
                 fps=4.0,
                 boundary=start,
                 battle_counter_available=False,
@@ -291,7 +291,7 @@ class ProofTests(unittest.TestCase):
             self.assertTrue(result["valid"], result["errors"])
             source = result["manifest"]["source"]
             self.assertIsNone(source["sha256"])
-            self.assertEqual(source["name"], "rtmp://example.invalid/live")
+            self.assertEqual(source["name"], "rtmp://example.invalid")
             self.assertEqual(len(source["analyzed_frames_sha256"]), 64)
             self.assertEqual(source["analyzed_frame_count"], 2)
             supplied_video = output / "unrelated.mkv"
