@@ -205,11 +205,15 @@ def evaluate_dataset(
     overall = _blank_metrics()
     by_detector: dict[str, dict[str, int]] = defaultdict(_blank_metrics)
     by_video: dict[str, dict[str, int]] = {}
+    seen_fixture_ids: set[str] = set()
 
     for fixture in fixtures:
         if not isinstance(fixture, dict) or not fixture.get("id"):
             raise EvaluationError("Every fixture requires a stable id")
         fixture_id = str(fixture["id"])
+        if fixture_id in seen_fixture_ids:
+            raise EvaluationError(f"Duplicate fixture id: {fixture_id}")
+        seen_fixture_ids.add(fixture_id)
         source = fixture.get("source", {})
         expected_sha = str(source.get("sha256", "")).lower()
         if len(expected_sha) != 64 or any(
@@ -234,7 +238,15 @@ def evaluate_dataset(
             )
             by_video[fixture_id] = _blank_metrics()
             continue
-        bundle = json.loads(bundles[0].read_text(encoding="utf-8"))
+        # The glob itself is checked above, but each concrete match may be a
+        # symlink pointing outside the dataset.
+        bundle_path = _safe_relative(bundle_root, str(bundles[0].relative_to(bundle_root)))
+        try:
+            bundle = json.loads(bundle_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError, RecursionError) as error:
+            integrity_errors.append(f"{fixture_id}: cannot read bundle: {error}")
+            by_video[fixture_id] = _blank_metrics()
+            continue
         verification = verify_bundle(bundle)
         if not verification["valid"]:
             integrity_errors.extend(

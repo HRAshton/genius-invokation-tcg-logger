@@ -163,6 +163,35 @@ class EvaluationTests(unittest.TestCase):
             self.assertEqual(metrics["identity_expected"], 1)
             self.assertEqual(metrics["exact_name_accuracy"], 0)
 
+    def test_duplicate_fixture_ids_are_rejected(self) -> None:
+        with TemporaryDirectory() as temporary:
+            annotations, bundles, sources = self._fixture(Path(temporary))
+            annotations["fixtures"].append(copy.deepcopy(annotations["fixtures"][0]))
+            with self.assertRaisesRegex(EvaluationError, "Duplicate fixture id"):
+                evaluate_dataset(annotations, bundles, source_root=sources)
+
+    def test_glob_cannot_select_symlink_outside_bundle_root(self) -> None:
+        with TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            annotations, bundles, sources = self._fixture(root)
+            path = bundles / "fixture-one" / "match.gil.json"
+            outside = root / "outside.gil.json"
+            path.replace(outside)
+            try:
+                path.symlink_to(outside)
+            except (OSError, NotImplementedError):
+                self.skipTest("Symbolic links unavailable")
+            with self.assertRaisesRegex(EvaluationError, "Path escapes"):
+                evaluate_dataset(annotations, bundles, source_root=sources)
+
+    def test_corrupt_bundle_is_reported_as_integrity_failure(self) -> None:
+        with TemporaryDirectory() as temporary:
+            annotations, bundles, sources = self._fixture(Path(temporary))
+            (bundles / "fixture-one" / "match.gil.json").write_text("{", encoding="utf-8")
+            result = evaluate_dataset(annotations, bundles, source_root=sources)
+            self.assertFalse(result["integrity_valid"])
+            self.assertTrue(result["integrity_errors"])
+
     def test_source_hash_failure_is_distinct_and_paths_cannot_escape(self) -> None:
         with TemporaryDirectory(dir=Path(__file__).parent) as temporary:
             annotations, bundles, sources = self._fixture(Path(temporary))
