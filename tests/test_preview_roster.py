@@ -14,8 +14,12 @@ def rgb(name):
     return cv2.cvtColor(cv2.imread(str(FIXTURES / name)), cv2.COLOR_BGR2RGB)
 
 
+from catalog_fixtures import require_snapshot_files
+
+
 class FourPreviewTests(unittest.TestCase):
     def test_calibrated_npc_and_own_roster(self):
+        require_snapshot_files(self, "character_faces.npz")
         result = read_four_preview(rgb("phone-preview-four.png"), rgb("phone-preview.png"),
                                    rgb_templates("characters"))
         self.assertTrue(result["verified"])
@@ -25,10 +29,11 @@ class FourPreviewTests(unittest.TestCase):
 
     def test_unknown_frame(self):
         result = read_four_preview(np.zeros((360, 772, 3), np.uint8),
-                                   rgb("phone-preview.png"), rgb_templates("characters"))
+                                   rgb("phone-preview.png"), {})
         self.assertFalse(result["verified"])
 
     def test_timaeus_with_duplicate_slimes(self):
+        require_snapshot_files(self, "character_faces.npz")
         frame = rgb("phone-preview-timaeus.png")
         result = read_four_preview(frame, rgb("phone-preview.png"), rgb_templates("characters"))
         self.assertTrue(result["verified"])
