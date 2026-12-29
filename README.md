@@ -331,6 +331,23 @@ Offline proof generation requires a new destination and stages its package
 before publishing. `verify --catalog PATH` additionally checks card-play
 identity fields and record hashes against the supplied catalog.
 
+New replay output refuses to replace an existing match file. Use a new match
+ID or output path; no-clobber atomic publication requires hard-link support
+on the destination filesystem. The logger does not silently overwrite an
+existing proof package.
+
+Current v3 initial state uses bookkeeping defaults (including initial hand,
+deck, HP, energy and active slot). The header marks their provenance as
+bootstrap assumptions, not observations. A mid-match capture is not a
+complete observed reconstruction. Consumers must not present these defaults
+as verified values. Moving to nullable state requires a new versioned contract.
+
+Distinct presentation actors and resolved identities split temporal episodes.
+The existing card resolution window still abstains on closely spaced
+presentations, which may include legitimate new plays. Its precision/recall
+trade-off requires annotated fast-play and effect-resolution recordings before
+it can be tuned safely.
+
 Native verification accepts known replay versions 1, 2 and 3 and validates
 record metadata before replay. It rejects unknown versions, duplicate evidence
 references, negative timestamps, invalid confidence, backwards rounds and
