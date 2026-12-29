@@ -32,6 +32,8 @@ def check_distribution(directory: Path) -> None:
         for path in ASSETS.rglob("*")
         if path.is_file() and path.suffix.lower() in {".png", ".npz", ".json"}
     }
+    assets.update(path.relative_to(ROOT / "src").as_posix()
+                  for path in (ROOT / "src" / "gil_replay" / "contracts").glob("*.json"))
     with ZipFile(wheels[0]) as archive:
         names = set(archive.namelist())
     check_members(names)
@@ -72,6 +74,7 @@ def check_distribution(directory: Path) -> None:
             executable = scripts / (command + (".exe" if os.name == "nt" else ""))
             run(executable, "--help")
             run(executable, "catalog-check", ROOT / "catalog" / "example.catalog.json")
+            run(executable, "verify", ROOT / "src" / "gil_replay" / "contracts" / "synthetic-v3.gil.json")
     print(f"Validated {len(assets)} runtime assets and both installed entry points.")
 
 

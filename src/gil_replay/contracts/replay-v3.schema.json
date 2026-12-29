@@ -1,0 +1,341 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "GIL replay envelope v3",
+  "description": "Structural contract for current output; semantic replay and SHA-256 verification are separate.",
+  "type": "object",
+  "properties": {
+    "format": {
+      "const": "gil-replay"
+    },
+    "schema_version": {
+      "const": 3
+    },
+    "header": {
+      "type": "object",
+      "properties": {
+        "schema_version": {
+          "const": 3
+        },
+        "match_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "players": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "id"
+            ]
+          }
+        },
+        "observer_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "catalog": {
+          "anyOf": [
+            {
+              "type": "object"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "schema_version",
+        "match_id",
+        "players"
+      ]
+    },
+    "observations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "seq": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "at_ms": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "kind": {
+            "type": "string",
+            "minLength": 1
+          },
+          "value": {},
+          "confidence": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "detector": {
+            "type": "string",
+            "minLength": 1
+          },
+          "region": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 4,
+                "maxItems": 4
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "seq",
+          "at_ms",
+          "kind",
+          "value",
+          "confidence",
+          "detector",
+          "region"
+        ]
+      }
+    },
+    "events": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "seq": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "at_ms": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "kind": {
+            "type": "string",
+            "minLength": 1
+          },
+          "actor": {
+            "anyOf": [
+              {
+                "type": "string",
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "payload": {
+            "type": "object"
+          },
+          "visibility": {
+            "type": "string",
+            "minLength": 1
+          },
+          "confidence": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          "evidence": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            },
+            "uniqueItems": true
+          }
+        },
+        "required": [
+          "seq",
+          "at_ms",
+          "kind",
+          "actor",
+          "payload",
+          "visibility",
+          "confidence",
+          "evidence"
+        ]
+      }
+    },
+    "final_state": {
+      "type": "object",
+      "properties": {
+        "schema_version": {
+          "const": 3
+        },
+        "match_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "round": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "phase": {
+          "type": "string",
+          "minLength": 1
+        },
+        "priority_player": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "winner": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "players": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "hand_count": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "deck_count": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "dice_total": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "dice": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "visible_hand": {
+                "type": "array",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "played_cards": {
+                "type": "array",
+                "items": {
+                  "type": "object"
+                }
+              },
+              "characters": {
+                "type": "object"
+              },
+              "active_character": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "hand_count",
+              "deck_count",
+              "dice_total",
+              "dice",
+              "visible_hand",
+              "played_cards",
+              "characters",
+              "active_character"
+            ]
+          }
+        },
+        "battle": {
+          "type": "object",
+          "properties": {
+            "index": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "total": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "active": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "index",
+            "total",
+            "active"
+          ]
+        }
+      },
+      "required": [
+        "schema_version",
+        "match_id",
+        "round",
+        "phase",
+        "priority_player",
+        "winner",
+        "players",
+        "battle"
+      ]
+    },
+    "seal": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    }
+  },
+  "required": [
+    "format",
+    "schema_version",
+    "header",
+    "observations",
+    "events",
+    "final_state",
+    "seal"
+  ]
+}

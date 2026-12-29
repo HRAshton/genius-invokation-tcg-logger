@@ -1,0 +1,124 @@
+{
+  "format": "gil-replay",
+  "schema_version": 3,
+  "header": {
+    "schema_version": 3,
+    "match_id": "synthetic-interop",
+    "players": [
+      {
+        "id": "player"
+      }
+    ],
+    "observer_id": "player"
+  },
+  "observations": [
+    {
+      "id": "obs-0000",
+      "seq": 0,
+      "at_ms": 1000,
+      "kind": "screen_phase",
+      "value": {
+        "phase": "roll",
+        "label": "Épreuve"
+      },
+      "confidence": 0.75,
+      "detector": "synthetic",
+      "region": null
+    }
+  ],
+  "events": [
+    {
+      "seq": 0,
+      "at_ms": 0,
+      "kind": "match_started",
+      "actor": null,
+      "payload": {},
+      "visibility": "public",
+      "confidence": 0.75,
+      "evidence": []
+    },
+    {
+      "seq": 1,
+      "at_ms": 0,
+      "kind": "battle_started",
+      "actor": null,
+      "payload": {
+        "index": 1,
+        "total": null
+      },
+      "visibility": "public",
+      "confidence": 0.75,
+      "evidence": []
+    },
+    {
+      "seq": 2,
+      "at_ms": 1000,
+      "kind": "round_started",
+      "actor": null,
+      "payload": {
+        "round": 1
+      },
+      "visibility": "public",
+      "confidence": 0.75,
+      "evidence": [
+        "obs-0000"
+      ]
+    },
+    {
+      "seq": 3,
+      "at_ms": 2000,
+      "kind": "battle_ended",
+      "actor": null,
+      "payload": {
+        "index": 1,
+        "total": null
+      },
+      "visibility": "public",
+      "confidence": 0.75,
+      "evidence": []
+    },
+    {
+      "seq": 4,
+      "at_ms": 2000,
+      "kind": "match_ended",
+      "actor": null,
+      "payload": {
+        "reason": "synthetic"
+      },
+      "visibility": "public",
+      "confidence": 0.75,
+      "evidence": []
+    }
+  ],
+  "final_state": {
+    "schema_version": 3,
+    "match_id": "synthetic-interop",
+    "round": 1,
+    "phase": "finished",
+    "priority_player": null,
+    "winner": null,
+    "players": {
+      "player": {
+        "id": "player",
+        "hand_count": 0,
+        "deck_count": 30,
+        "dice": {},
+        "dice_total": 0,
+        "active_character": null,
+        "characters": {},
+        "combat_statuses": {},
+        "summons": {},
+        "supports": {},
+        "ended_round": false,
+        "played_cards": [],
+        "visible_hand": []
+      }
+    },
+    "battle": {
+      "index": 1,
+      "total": null,
+      "active": false
+    }
+  },
+  "seal": "6afd78d09055d407543bd3099a2afa7906f7f2dad96a67ff2a9bf28418ba1716"
+}

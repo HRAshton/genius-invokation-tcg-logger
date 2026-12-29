@@ -1,0 +1,192 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "GIL proof package manifest v1",
+  "description": "File integrity and evidence links, not recording authenticity.",
+  "type": "object",
+  "properties": {
+    "format": {
+      "const": "gil-proof-package"
+    },
+    "version": {
+      "const": 1
+    },
+    "created_at": {
+      "type": "string",
+      "minLength": 1
+    },
+    "redacted": {
+      "type": "boolean"
+    },
+    "source": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "sha256": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "capture": {
+          "enum": [
+            "seekable_source",
+            "live_selected_frames",
+            "local_file_and_live_selected_frames"
+          ]
+        },
+        "analyzed_frames_sha256": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "analyzed_frame_count": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "name",
+        "sha256",
+        "capture"
+      ]
+    },
+    "log": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "bundle_seal": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "match_id": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "path",
+        "sha256",
+        "bundle_seal",
+        "match_id"
+      ]
+    },
+    "report": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      },
+      "required": [
+        "path",
+        "sha256"
+      ]
+    },
+    "frames": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "index": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "at_ms": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "source_at_ms": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "event_seqs": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "event_hashes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "evidence": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        "required": [
+          "path",
+          "sha256",
+          "index",
+          "at_ms",
+          "source_at_ms",
+          "event_seqs",
+          "event_hashes",
+          "evidence"
+        ]
+      }
+    },
+    "seal": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    }
+  },
+  "required": [
+    "format",
+    "version",
+    "created_at",
+    "redacted",
+    "source",
+    "log",
+    "report",
+    "frames",
+    "seal"
+  ]
+}
