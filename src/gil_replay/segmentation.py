@@ -56,6 +56,8 @@ class PhaseSegmenter:
                 if item["label"] == "starting_hand" and item.get("details", {}).get("hand_cards"):
                     if not any("_initial_hand_proof_frame" in value for value in self._items):
                         item["_initial_hand_proof_frame"] = proof_frame.copy()
+                    for previous in self._items:
+                        previous.pop("_final_hand_proof_frame", None)
                     item["_final_hand_proof_frame"] = proof_frame.copy()
                 self._retain_proof_candidate(item, proof_frame)
             self._items.append(item)
@@ -113,14 +115,22 @@ class CardPresentationSegmenter:
                 return self._finish()
             return []
         item = {**presentation, "at_ms": analysis.at_ms}
-        if proof_frame is not None and presentation.get("stage") == "artwork":
-            item["_proof_frame"] = proof_frame.copy()
+        completed = []
         if self._items and analysis.at_ms - int(self._items[-1]["at_ms"]) > self.max_gap_ms:
             completed = self._finish()
-            self._items.append(item)
-            return completed
+        if presentation.get("stage") == "artwork":
+            previous = max(
+                (value for value in self._items if value.get("stage") == "artwork"),
+                key=self._rank,
+                default=None,
+            )
+            if previous is None or self._rank(item) > self._rank(previous):
+                if previous is not None:
+                    previous.pop("_proof_frame", None)
+                if proof_frame is not None:
+                    item["_proof_frame"] = proof_frame.copy()
         self._items.append(item)
-        return []
+        return completed
 
     def flush(self) -> list[dict[str, Any]]:
         return self._finish()
@@ -133,17 +143,19 @@ class ElementalTuningSegmenter:
         self.max_gap_ms = max_gap_ms
         self._items: list[dict[str, Any]] = []
 
+    @staticmethod
+    def _rank(item: dict[str, Any]) -> tuple[int, float, float]:
+        match = item.get("match")
+        return (
+            int(match is not None),
+            float((match or {}).get("confidence", 0.0)),
+            float(item.get("score", 0.0)),
+        )
+
     def _finish(self) -> list[dict[str, Any]]:
         if not self._items:
             return []
-        best = max(
-            self._items,
-            key=lambda item: (
-                int(item.get("match") is not None),
-                float(item.get("match", {}).get("confidence", 0.0)),
-                float(item.get("score", 0.0)),
-            ),
-        )
+        best = max(self._items, key=self._rank)
         result = {key: value for key, value in best.items() if key != "_proof_frame"}
         result.update(
             {
@@ -168,14 +180,17 @@ class ElementalTuningSegmenter:
                 return self._finish()
             return []
         item = {**tuning, "at_ms": analysis.at_ms}
-        if proof_frame is not None:
-            item["_proof_frame"] = proof_frame.copy()
+        completed = []
         if self._items and analysis.at_ms - int(self._items[-1]["at_ms"]) > self.max_gap_ms:
             completed = self._finish()
-            self._items.append(item)
-            return completed
+        previous = max(self._items, key=self._rank, default=None)
+        if previous is None or self._rank(item) > self._rank(previous):
+            if previous is not None:
+                previous.pop("_proof_frame", None)
+            if proof_frame is not None:
+                item["_proof_frame"] = proof_frame.copy()
         self._items.append(item)
-        return []
+        return completed
 
     def flush(self) -> list[dict[str, Any]]:
         return self._finish()
