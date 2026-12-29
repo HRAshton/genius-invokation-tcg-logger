@@ -555,11 +555,15 @@ class MatchRecorder:
             else:
                 if not isinstance(fact.value, int) or character[fact.field] == fact.value:
                     continue
-                if fact.field == "energy" and fact.capacity is not None:
-                    if fact.side != "player" or (
-                        self.character_energy_capacities()[fact.slot] != fact.capacity
-                    ):
-                        continue
+                if (
+                    fact.field == "energy"
+                    and fact.capacity is not None
+                    and (
+                        fact.side != "player"
+                        or self.character_energy_capacities()[fact.slot] != fact.capacity
+                    )
+                ):
+                    continue
                 maximum = character.get(f"max_{fact.field}")
                 if maximum is not None and fact.value > maximum:
                     continue
