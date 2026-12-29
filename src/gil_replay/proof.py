@@ -327,7 +327,7 @@ def _render_report(
         "bundle passed validation" if verification.get("valid") else "bundle failed validation"
     )
     privacy = (
-        "Player names and UIDs are redacted in frames."
+        "Fixed privacy masks are applied to frames; identifying details may remain."
         if redacted
         else "Redaction is disabled by the caller."
     )
@@ -339,6 +339,11 @@ def _render_report(
         "SHA-256 of the source video" if source.get("sha256") else "SHA-256 of analyzed frames"
     )
     manifest_note = "manifest.json hashes the HTML, copied log and each retained frame."
+    if source.get("capture") == "seekable_source":
+        manifest_note += (
+            " The video was supplied when building this report; timestamp links and hashes "
+            "do not establish that it produced the log."
+        )
     named_summary = _named_summary(bundle)
 
     return f"""<!doctype html>
@@ -665,8 +670,27 @@ def verify_proof_package(output: Path, video_path: Path | None = None) -> dict[s
             errors.extend(f"log: {value}" for value in result["errors"])
             if isinstance(bundle, dict) and bundle.get("seal") != log.get("bundle_seal"):
                 errors.append("log bundle seal does not match manifest")
-        except (OSError, TypeError, ValueError, RecursionError) as error:
+            if result["valid"]:
+                if log.get("match_id") != bundle["header"].get("match_id"):
+                    errors.append("log match id does not match manifest")
+                moments = select_proof_moments(bundle)
+                if len(frames) != len(moments):
+                    errors.append("proof frame count does not match selected log moments")
+                for index, (record, moment) in enumerate(zip(frames, moments), start=1):
+                    if not isinstance(record, dict):
+                        continue
+                    if (
+                        record.get("index") != index
+                        or record.get("at_ms") != moment.at_ms
+                        or record.get("event_seqs") != [int(event["seq"]) for event in moment.events]
+                        or record.get("evidence") != list(moment.evidence)
+                    ):
+                        errors.append(f"proof frame {index}: log moment references do not match")
+        except (OSError, TypeError, ValueError, KeyError, AttributeError, RecursionError) as error:
             errors.append(f"log cannot be verified: {error}")
+
+    if source.get("capture") == "seekable_source":
+        warnings.append("supplied recording is not independently linked to log generation")
 
     if video_path is not None:
         try:

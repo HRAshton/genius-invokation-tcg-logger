@@ -164,6 +164,10 @@ The manifest records SHA-256 for the source video, HTML, copied log and every
 frame. Therefore the original video may be removed after generation while the
 selected visual evidence remains reviewable. Hashes expose later file changes;
 without an external signature they do not establish who created the recording.
+For a report built afterward from a supplied recording, hashes and timestamp
+links do not prove that the recording originally produced the log. Inspect
+the evidence itself before drawing conclusions. Fixed frame masks are not a
+guarantee of anonymity; inspect screenshots before sharing.
 
 ## Tests
 
