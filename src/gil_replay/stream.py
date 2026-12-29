@@ -109,6 +109,7 @@ def run_stream_logger(
     match_number = 0
     saved: list[Path] = []
     proof_paths: list[Path] = []
+    proof_failures: list[dict[str, str]] = []
     last_at_ms = 0
     last_frame: np.ndarray | None = None
     analyzed_frame_count = 0
@@ -132,6 +133,8 @@ def run_stream_logger(
         saved.append(recorder.end(boundary, victory=victory))
         if recorder.proof_path is not None:
             proof_paths.append(recorder.proof_path)
+        if recorder.proof_error is not None:
+            proof_failures.append({"match_id": recorder.match_id, "error": recorder.proof_error})
         recorder = None
         segmenter = PhaseSegmenter()
         card_segmenter = CardPresentationSegmenter()
@@ -228,9 +231,13 @@ def run_stream_logger(
         for boundary in boundary_detector.finish(last_at_ms):
             save_end(boundary, proof_frame=last_frame)
     finally:
-        close = getattr(frames, "close", None)
-        if close is not None:
-            close()
+        try:
+            close = getattr(frames, "close", None)
+            if close is not None:
+                close()
+        finally:
+            if recorder is not None:
+                recorder.discard_proof_frames()
 
     elapsed_seconds = time.perf_counter() - started_at
     media_seconds = last_at_ms / 1000.0
@@ -254,6 +261,7 @@ def run_stream_logger(
         "journal": str(journal_path),
         "matches": [str(path) for path in saved],
         "proof_reports": [str(path / "report.html") for path in proof_paths],
+        "proof_failures": proof_failures,
     }
     summary_path = output_directory / f"{session_id}.summary.json"
     atomic_write_bytes(
