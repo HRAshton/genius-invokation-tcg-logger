@@ -141,43 +141,71 @@ class LedgerWriter:
 
 def verify_bundle(bundle: dict[str, Any]) -> dict[str, Any]:
     errors: list[str] = []
-    expected_seal = sha256_value({key: value for key, value in bundle.items() if key != "seal"})
+
+    def invalid(message: str) -> dict[str, Any]:
+        return {"valid": False, "errors": errors + [message], "final_state": None}
+
+    if not isinstance(bundle, dict):
+        return invalid("bundle must be an object")
+    try:
+        expected_seal = sha256_value({key: value for key, value in bundle.items() if key != "seal"})
+    except (TypeError, ValueError, OverflowError, RecursionError) as error:
+        return invalid(f"invalid canonical bundle: {error}")
     if bundle.get("seal") != expected_seal:
         errors.append("bundle seal mismatch")
+    if bundle.get("format") != "gil-replay":
+        errors.append("invalid bundle format")
+
+    observations = bundle.get("observations")
+    events = bundle.get("events")
+    header = bundle.get("header")
+    if not isinstance(observations, list):
+        return invalid("observations must be an array")
+    if not isinstance(events, list):
+        return invalid("events must be an array")
+    if not isinstance(header, dict):
+        return invalid("header must be an object")
 
     observation_ids: set[str] = set()
-    for index, observation in enumerate(bundle.get("observations", [])):
+    for index, observation in enumerate(observations):
+        if not isinstance(observation, dict):
+            return invalid(f"observation {index}: must be an object")
         if observation.get("seq") != index:
             errors.append(f"observation {index}: invalid sequence")
-        observation_id = str(observation.get("id", f"obs-{index}"))
+        observation_id = observation.get("id")
+        if not isinstance(observation_id, str) or not observation_id:
+            errors.append(f"observation {index}: invalid id")
+            continue
+        if observation_id in observation_ids:
+            errors.append(f"observation {index}: duplicate id")
         observation_ids.add(observation_id)
 
-    header = bundle.get("header", {})
     try:
+        schema_version = int(header.get("schema_version", 1))
+        if bundle.get("schema_version") != schema_version:
+            errors.append("bundle schema version does not match header")
         state = initial_state(
             str(header["match_id"]),
             list(header["players"]),
-            schema_version=int(header.get("schema_version", 1)),
+            schema_version=schema_version,
         )
-    except (KeyError, TypeError, ValueError) as error:
-        return {
-            "valid": False,
-            "errors": errors + [f"invalid header: {error}"],
-            "final_state": None,
-        }
+    except (KeyError, TypeError, ValueError, AttributeError, OverflowError) as error:
+        return invalid(f"invalid header: {error}")
 
-    for index, event in enumerate(bundle.get("events", [])):
+    for index, event in enumerate(events):
+        if not isinstance(event, dict):
+            return invalid(f"event {index}: must be an object")
         if event.get("seq") != index:
             errors.append(f"event {index}: invalid sequence")
-        missing_evidence = [
-            value for value in event.get("evidence", []) if value not in observation_ids
-        ]
-        if missing_evidence:
+        evidence = event.get("evidence", [])
+        if not isinstance(evidence, list) or any(not isinstance(value, str) for value in evidence):
+            return invalid(f"event {index}: invalid evidence references")
+        if any(value not in observation_ids for value in evidence):
             errors.append(f"event {index}: missing evidence references")
         try:
             _validate_header_event_contract(header, event)
             state = apply_event(state, event)
-        except (ReplayError, KeyError, TypeError, ValueError) as error:
+        except (ReplayError, KeyError, TypeError, ValueError, AttributeError, OverflowError) as error:
             errors.append(f"event {index}: replay failed: {error}")
             break
 
