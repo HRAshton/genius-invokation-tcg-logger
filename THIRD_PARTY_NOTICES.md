@@ -25,3 +25,7 @@ The source checkout contains a separate local catalog snapshot under
 `catalog/local-snapshot`. Its artwork and metadata retain their respective
 owners' rights. The snapshot is excluded from Python distribution artifacts.
 Catalog versions and provenance must accompany any external reference set.
+
+See `ASSET_PROVENANCE.json` for tracked file identities, known group-level
+provenance and outstanding redistribution/privacy reviews. Inclusion in this
+inventory or successful prototype CI is not permission to publish an asset.

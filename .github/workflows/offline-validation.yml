@@ -68,6 +68,9 @@ jobs:
       - run: python -m pip install -e ".[dev]"
       - name: Ruff
         run: python -m ruff check src tests tools
+      - name: Validate tracked asset inventory
+        if: ${{ !cancelled() }}
+        run: python tools/check_assets.py
       - name: Mypy (entire runtime package)
         if: ${{ !cancelled() }}
         run: python -m mypy src/gil_replay
