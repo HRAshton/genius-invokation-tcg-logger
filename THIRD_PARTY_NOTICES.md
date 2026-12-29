@@ -6,6 +6,7 @@ licenses:
 - NumPy — BSD-3-Clause;
 - Pillow — HPND;
 - SciPy — BSD-3-Clause;
+- OpenCV (opencv-python-headless) — Apache-2.0 for OpenCV; wheel components retain their respective licenses;
 - FFmpeg — LGPL/GPL components according to the user's FFmpeg build.
 
 The logger can download English Genius Invokation TCG metadata and artwork
