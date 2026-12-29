@@ -644,11 +644,20 @@ def _players(observer_id: str, opponent_id: str) -> list[dict[str, Any]]:
 
 
 def _safe_source_label(source: str) -> str:
-    parsed = urlsplit(source)
-    if parsed.scheme in {"http", "https", "rtmp", "rtmps", "srt"}:
-        hostname = parsed.hostname or "stream"
-        netloc = hostname if parsed.port is None else f"{hostname}:{parsed.port}"
-        return urlunsplit((parsed.scheme, netloc, parsed.path, "", ""))
+    # A media URL can contain credentials in its path as well as its query.
+    # Persist only the endpoint, not the remote resource name.
+    if "://" in source:
+        try:
+            parsed = urlsplit(source)
+            hostname = parsed.hostname
+            if not hostname:
+                return "remote-source"
+            if ":" in hostname:
+                hostname = f"[{hostname}]"
+            netloc = hostname if parsed.port is None else f"{hostname}:{parsed.port}"
+            return urlunsplit((parsed.scheme, netloc, "", "", ""))
+        except ValueError:
+            return "remote-source"
     return Path(source).name or "local-source"
 
 
