@@ -292,13 +292,15 @@ offline runner is not a live-capture latency test.
 
 ## Portable replay and proof contracts
 
-Current replay output uses schema version 3; proof manifests use version 1.
+Replay v4 and proof v2 are available as an opt-in migration path in 1.0.0rc1.
+The default recorder still emits v3/proof v1 until local validation is complete.
 JSON Schema envelopes and an original synthetic replay with a fixed seal are
 available under `src/gil_replay/contracts/` in the checkout and under
 `gil_replay/contracts/` in installed distributions.
 
 - `replay-v3.schema.json`: header, ordered events, observations and final state.
-- `proof-v1.schema.json`: relative file paths, SHA-256 hashes and evidence links.
+- `replay-v4.schema.json`: nullable observational state with RFC 8785 sealing.
+- `proof-v1.schema.json`, `proof-v2.schema.json`: relative paths, hashes and evidence links.
 - `synthetic-v3.gil.json`: non-game example, including unknown battle total
   and a Unicode observation, requiring no external assets.
 
@@ -311,7 +313,7 @@ events describe the observer's visible information, not a share-safe export.
 Consumers should reject unsupported major schema versions, tolerate additional
 metadata fields and preserve unknown payloads rather than assigning new meanings.
 
-The seal is SHA-256 over UTF-8 JSON with the top-level seal omitted, sorted
+For replay v1–v3 and proof v1, the seal is SHA-256 over UTF-8 JSON with the top-level seal omitted, sorted
 object keys, no extra separators/whitespace, non-ASCII retained and non-finite
 numbers rejected, as implemented by Python's json.dumps with
 `sort_keys=True, ensure_ascii=False, separators=(",", ":"), allow_nan=False`.
@@ -320,8 +322,39 @@ number serialization (including integral floats and exponent formatting).
 The included fixed-seal sample provides a conformance vector, not a complete
 cross-language numeric test suite.
 
-A dependency-free consumer example reads the replay or a moved proof directory
-without importing the logger:
+Replay v4 and proof v2 instead hash RFC 8785 canonical UTF-8 JSON with the
+top-level seal omitted. The version selects the algorithm; legacy seals and
+catalog record hashes are unchanged. Do not relabel an old bundle or reseal
+it as v4: unobserved legacy defaults and inferred draw events cannot be
+converted into observations by serialization. Retain old artifacts and
+reprocess the original recording when migrating.
+
+```bash
+gil-logger stream /path/to/video.mkv --out artifacts/v4 --replay-version 4
+gil-logger auto-log /path/to/video.mkv --out artifacts/v4.gil.json --replay-version 4
+```
+
+The recognition and runtime benchmark commands also accept
+`--replay-version 4`. Keep v3 and v4 benchmark results separate.
+
+V4 initially leaves hand and deck counts, dice total, HP, maximum HP,
+energy, maximum energy, defeat status, active character, phase and battle
+index unknown. The three reference slots are possible UI positions, not
+confirmed characters. Empty observation collections are not claims that
+the full game collection is empty. Round numbers count recorded round
+transitions and do not assert the absolute round in a mid-match capture.
+An observed count establishes a baseline; relative events cannot create
+one. Unobserved round draws invalidate hand/deck counts rather than
+generating assumed draw events. An observed round also invalidates the
+previous dice pool until new evidence arrives. Absolute
+`character_state_observed` and `player_counts_observed` events are
+available for external/manual sources; no new automated HP/energy or
+deck-count detector is claimed. Ambiguous card presentations retain the
+existing conservative policy.
+
+An independent consumer example reads the replay or a moved proof directory
+without importing the logger. V3/v1 require only the standard library;
+install `rfc8785` for v4/v2. Both proof versions remain private by design:
 
 ```bash
 python -I tools/read_replay.py src/gil_replay/contracts/synthetic-v3.gil.json
@@ -343,7 +376,7 @@ Current v3 initial state uses bookkeeping defaults (including initial hand,
 deck, HP, energy and active slot). The header marks their provenance as
 bootstrap assumptions, not observations. A mid-match capture is not a
 complete observed reconstruction. Consumers must not present these defaults
-as verified values. Moving to nullable state requires a new versioned contract.
+as verified values. Select v4 explicitly to use the nullable contract.
 
 Distinct presentation actors and resolved identities split temporal episodes.
 The existing card resolution window still abstains on closely spaced
@@ -358,7 +391,7 @@ A stalled decoder is stopped; the active match remains a recoverable journal
 prefix rather than a fabricated completed match. Automatic reconnection is
 not supported because it would require explicit discontinuity semantics.
 
-Native verification accepts known replay versions 1, 2 and 3 and validates
+Native verification accepts known replay versions 1, 2, 3 and 4 and validates
 record metadata before replay. It rejects unknown versions, duplicate evidence
 references, negative timestamps, invalid confidence, backwards rounds and
 events after match end. Delayed event timestamps remain permitted.
