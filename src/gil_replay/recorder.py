@@ -19,6 +19,7 @@ from .catalog import CardCatalog
 from .ledger import LedgerWriter, verify_bundle
 from .media import save_array_frame
 from .proof import build_live_proof_package, file_sha256
+from .trackers import BattleCounterTracker, FieldDiceTracker, HandSampleTracker, dice_delta
 from .visual_identity import hamming_distance
 
 _HAND_STATE_CONTINUITY_WINDOW_MS = 20_000
@@ -163,14 +164,8 @@ class MatchRecorder:
         self.current_battle_index = 1
         self.current_battle_total: int | None = None
         self.current_battle_round_starts = 0
-        self._battle_candidate: tuple[int, int] | None = None
-        self._battle_candidate_count = 0
-        self._field_dice_candidate: tuple[str, ...] | None = None
-        self._field_dice_candidate_count = 0
-        self._field_dice_candidate_at_ms: int | None = None
-        self._field_dice_max_gap_ms = max(750, round(2000 / fps))
-        self._last_field_dice: tuple[str, ...] | None = None
-        self._last_field_observation_ms = -1000
+        self._battle_counter = BattleCounterTracker()
+        self._field_dice = FieldDiceTracker(max_gap_ms=max(750, round(2000 / fps)))
         self._last_roster_observation_ms = -10_000
         self._identified_characters: dict[tuple[str, int], str] = {}
         self._roster_vote_history: dict[tuple[str, int], list[dict[str, Any]]] = {}
@@ -180,11 +175,7 @@ class MatchRecorder:
         self._last_primary_card_ms: dict[str, int] = {}
         self._last_primary_card_identity: dict[str, str] = {}
         self._last_tuning_ms = -10_000
-        self._hand_candidate: int | None = None
-        self._hand_candidate_count = 0
-        self._hand_candidate_at_ms: int | None = None
-        self._hand_candidate_geometry: tuple[float, ...] | None = None
-        self._hand_candidate_observations: list[list[dict[str, Any]]] = []
+        self._hand_samples = HandSampleTracker()
         self._last_hand_snapshot: tuple[str, ...] | None = None
         self.pending_starting_hand: dict[str, Any] | None = None
         self.pending_round_reroll: dict[str, Any] | None = None
@@ -935,38 +926,13 @@ class MatchRecorder:
             for item in sorted(cards, key=lambda item: int(item.get("slot", -1)))
         )
 
-    @staticmethod
-    def _hand_geometry(
-        count_observation: dict[str, Any] | None,
-    ) -> tuple[float, ...] | None:
-        if not count_observation:
-            return None
-        positions = count_observation.get("edge_positions")
-        if not isinstance(positions, list):
-            return None
-        try:
-            return tuple(float(value) for value in positions)
-        except (TypeError, ValueError):
-            return None
-
-    @staticmethod
-    def _compatible_hand_geometry(
-        previous: tuple[float, ...] | None,
-        current: tuple[float, ...] | None,
-    ) -> bool:
-        if previous is None or current is None:
-            return True
-        return len(previous) == len(current) and all(
-            abs(left - right) <= 0.03 for left, right in zip(previous, current, strict=True)
-        )
-
     def _aggregate_action_hand_observations(self) -> list[dict[str, Any]]:
         """Aggregate catalog rankings without treating rank jitter as geometry jitter."""
-        if not self._hand_candidate_observations:
+        if not self._hand_samples.observations:
             return []
-        latest = [dict(card) for card in self._hand_candidate_observations[-1]]
+        latest = [dict(card) for card in self._hand_samples.observations[-1]]
         observations_by_slot: dict[int, list[dict[str, Any]]] = {}
-        for observation in self._hand_candidate_observations:
+        for observation in self._hand_samples.observations:
             for card in observation:
                 observations_by_slot.setdefault(int(card.get("slot", -1)), []).append(card)
 
@@ -1258,31 +1224,13 @@ class MatchRecorder:
             return
         cards = self._reconcile_action_hand(cards, at_ms=at_ms)
         observed_count = len(cards)
-        geometry = self._hand_geometry(count_observation)
-        gap_is_compatible = (
-            self._hand_candidate_at_ms is None or at_ms - self._hand_candidate_at_ms <= 3500
-        )
-        if (
-            observed_count == self._hand_candidate
-            and gap_is_compatible
-            and self._compatible_hand_geometry(self._hand_candidate_geometry, geometry)
-        ):
-            self._hand_candidate_count += 1
-            self._hand_candidate_observations.append(cards)
-            del self._hand_candidate_observations[:-4]
-        else:
-            self._hand_candidate = observed_count
-            self._hand_candidate_count = 1
-            self._hand_candidate_observations = [cards]
-        self._hand_candidate_at_ms = at_ms
-        self._hand_candidate_geometry = geometry
-        if self._hand_candidate_count < 2:
+        if not self._hand_samples.push(at_ms, cards, count_observation):
             return
         cards = self._aggregate_action_hand_observations()
         cards = self._reconcile_action_hand(cards, at_ms=at_ms)
         cards = self._resolve_new_action_identities(
             cards,
-            samples=self._hand_candidate_count,
+            samples=self._hand_samples.count,
         )
         fingerprint = self._hand_fingerprint(cards)
         if fingerprint == self._last_hand_snapshot:
@@ -1416,32 +1364,6 @@ class MatchRecorder:
             evidence=[evidence],
         )
 
-    @staticmethod
-    def _dice_delta(
-        previous: tuple[str, ...] | None, current: tuple[str, ...]
-    ) -> dict[str, dict[str, int]]:
-        def count(values: tuple[str, ...]) -> dict[str, int]:
-            result: dict[str, int] = {}
-            for value in values:
-                result[value] = result.get(value, 0) + 1
-            return result
-
-        before = count(previous or ())
-        after = count(current)
-        keys = sorted(before.keys() | after.keys())
-        return {
-            "added": {
-                key: after[key] - before.get(key, 0)
-                for key in keys
-                if after.get(key, 0) > before.get(key, 0)
-            },
-            "removed": {
-                key: before[key] - after.get(key, 0)
-                for key in keys
-                if before.get(key, 0) > after.get(key, 0)
-            },
-        }
-
     def record_field_dice(
         self,
         at_ms: int,
@@ -1452,23 +1374,8 @@ class MatchRecorder:
         if self.closed:
             return
         faces = tuple(str(face) for face in details.get("faces", []))
-        candidate_is_contiguous = (
-            self._field_dice_candidate_at_ms is not None
-            and at_ms - self._field_dice_candidate_at_ms <= self._field_dice_max_gap_ms
-        )
-        if faces == self._field_dice_candidate and candidate_is_contiguous:
-            self._field_dice_candidate_count += 1
-        else:
-            self._field_dice_candidate = faces
-            self._field_dice_candidate_count = 1
-        self._field_dice_candidate_at_ms = at_ms
-        required_samples = 8 if not faces else 4
-        if self._field_dice_candidate_count < required_samples:
+        if not self._field_dice.push(at_ms, faces):
             return
-        if at_ms - self._last_field_observation_ms < 1000:
-            return
-
-        self._last_field_observation_ms = at_ms
         confidences = [float(value) for value in details.get("face_confidences", [])]
         confidence = min(confidences, default=0.72)
         observation_value = {
@@ -1491,14 +1398,12 @@ class MatchRecorder:
             at_ms,
             {"match_id": self.match_id, "kind": "field_dice_pool", "evidence": evidence},
         )
-        if faces == self._last_field_dice:
-            return
-        if self._last_field_dice is not None and sorted(faces) == sorted(self._last_field_dice):
+        if not self._field_dice.changed(faces):
             return
 
         self.record_proof_frame(at_ms, frame)
-        previous = self._last_field_dice
-        self._last_field_dice = faces
+        previous = self._field_dice.last_emitted
+        self._field_dice.last_emitted = faces
         self._append(
             at_ms=at_ms,
             kind="dice_pool_observed",
@@ -1509,7 +1414,7 @@ class MatchRecorder:
                 "counts": details.get("counts", {}),
                 "total": len(faces),
                 "previous_total": len(previous or ()),
-                "delta": self._dice_delta(previous, faces),
+                "delta": dice_delta(previous, faces),
                 "round": self.round_number,
                 "battle_index": self.current_battle_index,
             },
@@ -1565,12 +1470,7 @@ class MatchRecorder:
             return
         index, total = int(counter["index"]), int(counter["total"])
         candidate = (index, total)
-        if candidate == self._battle_candidate:
-            self._battle_candidate_count += 1
-        else:
-            self._battle_candidate = candidate
-            self._battle_candidate_count = 1
-        if self._battle_candidate_count < 2:
+        if not self._battle_counter.push(candidate):
             return
         if index < self.current_battle_index:
             return
