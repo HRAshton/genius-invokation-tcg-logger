@@ -19,6 +19,13 @@ from catalog_fixtures import require_snapshot_files
 
 
 class OpeningPreviewGlowTests(unittest.TestCase):
+    def test_layout_geometry_without_catalog(self):
+        original = rgb('opening-glow-preview-a.png')
+        self.assertTrue(_three_bottom_rims(original))
+        original[35:150, 270:344] = original[35:150, 185:259]
+        self.assertFalse(_three_bottom_rims(original))
+        self.assertFalse(_three_bottom_rims(rgb('phone-preview-timaeus.png')))
+
     def test_both_recorded_frames(self):
         require_snapshot_files(self, "character_faces.npz")
         for name in ('opening-glow-preview-a.png', 'opening-glow-preview-b.png'):
@@ -33,10 +40,11 @@ class OpeningPreviewGlowTests(unittest.TestCase):
                 self.assertEqual([r['id'] for r in result['opponent']], [None] * 3)
 
     def test_missing_enemy_slot_does_not_establish_three_layout(self):
+        require_snapshot_files(self, "character_faces.npz")
         frame = rgb('opening-glow-preview-a.png')
         frame[35:150, 270:344] = frame[35:150, 185:259]
         self.assertFalse(_three_bottom_rims(frame))
-        result = read_three_preview(frame, rgb('phone-preview.png'), {})
+        result = read_three_preview(frame, rgb('phone-preview.png'), rgb_templates('characters'))
         self.assertFalse(result.get('own_verified'))
 
     def test_unknown_own_card_still_blocks(self):
@@ -47,9 +55,10 @@ class OpeningPreviewGlowTests(unittest.TestCase):
         self.assertFalse(result.get('own_verified'))
 
     def test_four_card_layout_not_mistaken_for_three(self):
+        require_snapshot_files(self, "character_faces.npz")
         frame = rgb('phone-preview-timaeus.png')
         self.assertFalse(_three_bottom_rims(frame))
-        result = read_three_preview(frame, rgb('phone-preview.png'), {})
+        result = read_three_preview(frame, rgb('phone-preview.png'), rgb_templates('characters'))
         self.assertFalse(result.get('own_verified'))
 
     def test_single_centered_card_preserves_own_roster_without_identity(self):

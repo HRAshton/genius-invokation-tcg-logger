@@ -28,8 +28,10 @@ class FourPreviewTests(unittest.TestCase):
         self.assertEqual([r["id"] for r in result["ours"]], [2201, 1401, 1304])
 
     def test_unknown_frame(self):
+        refs = {1: np.zeros((106, 60, 3), np.uint8),
+                2: np.full((106, 60, 3), 255, np.uint8)}
         result = read_four_preview(np.zeros((360, 772, 3), np.uint8),
-                                   rgb("phone-preview.png"), {})
+                                   rgb("phone-preview.png"), refs)
         self.assertFalse(result["verified"])
 
     def test_timaeus_with_duplicate_slimes(self):

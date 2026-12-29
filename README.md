@@ -171,6 +171,13 @@ without an external signature they do not establish who created the recording.
 PYTHONPATH=src python -m unittest discover -s tests -v
 ```
 
+Recorded-frame identity tests requiring the external local catalog report a
+skip when their reference files are absent. Set `GIL_LOCAL_CATALOG_DIR` to a
+provisioned snapshot and `GIL_REQUIRE_CATALOG_TESTS=1` to treat missing catalog
+integration data as a test failure. Use `GIL_CATALOG_OFFLINE=1` to disable
+catalog downloads and npm freshness checks. Geometry-only and synthetic
+catalog tests do not need the private snapshot.
+
 The package does not contain the source recording. See
 `docs/automatic-recognition.md`, `docs/event-format.md`, and
 `docs/proof-report.md` for operation and integrity limits. See
