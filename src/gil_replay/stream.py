@@ -91,6 +91,7 @@ def run_stream_logger(
     catalog: CardCatalog | None = None,
     proof_reports: bool = True,
     match_id: str | None = None,
+    spatial_log: bool = False,
 ) -> dict[str, Any]:
     started_at = time.perf_counter()
     if match_id is not None and not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,119}", match_id):
@@ -101,7 +102,10 @@ def run_stream_logger(
     output_directory.mkdir(parents=True, exist_ok=True)
     session_id = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ") + "-" + uuid.uuid4().hex[:8]
     journal_path = output_directory / f"{session_id}.ndjson"
-    analyzer = StreamFrameAnalyzer(catalog)
+    from .spatial import SpatialLog
+    geometry_path = output_directory / f"{session_id}.spatial.ndjson" if spatial_log else None
+    geometry = SpatialLog(geometry_path) if geometry_path is not None else None
+    analyzer = StreamFrameAnalyzer(catalog, spatial=spatial_log)
     boundary_detector = MatchBoundaryDetector(boundary_config)
     segmenter = PhaseSegmenter()
     card_segmenter = CardPresentationSegmenter()
@@ -134,6 +138,8 @@ def run_stream_logger(
         for tuning_segment in tuning_segmenter.flush():
             recorder.record_elemental_tuning(tuning_segment)
         saved.append(recorder.end(boundary, victory=victory))
+        if geometry is not None:
+            geometry.sync(recorder.match_id, recorder.writer)
         if recorder.proof_path is not None:
             proof_paths.append(recorder.proof_path)
         if recorder.proof_error is not None:
@@ -157,6 +163,8 @@ def run_stream_logger(
                 # Geometry detection must never turn an unknown count into zero.
                 analyzer.expected_hand_count = count
             analysis = analyzer.analyze(at_ms, frame)
+            if geometry is not None and analysis.spatial is not None:
+                geometry.frame(at_ms, analysis.spatial)
             if recorder is not None:
                 recorder.record_analyzed_frame(at_ms, frame)
             for segment in segmenter.push(analysis, frame if proof_reports else None):
@@ -224,6 +232,8 @@ def run_stream_logger(
                     frame,
                     analysis.action_hand_count,
                 )
+            if geometry is not None and recorder is not None:
+                geometry.sync(recorder.match_id, recorder.writer)
     except KeyboardInterrupt:
         termination = "interrupted"
         if recorder is not None:
@@ -242,11 +252,14 @@ def run_stream_logger(
         finally:
             if recorder is not None:
                 recorder.discard_proof_frames()
+            if geometry is not None:
+                geometry.close()
 
     elapsed_seconds = time.perf_counter() - started_at
     media_seconds = last_at_ms / 1000.0
     summary = {
         "session_id": session_id,
+        "spatial_log": str(geometry_path) if geometry_path is not None else None,
         "termination": termination,
         "replay_schema_version": 4,
         "source": _safe_source_label(source),
