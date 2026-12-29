@@ -174,6 +174,30 @@ class CatalogTests(unittest.TestCase):
             self.assertEqual(catalog.revision, "cached-revision")
             self.assertEqual(json.loads(destination.read_text())["revision"], "cached-revision")
 
+    def test_offline_stale_cache_never_refreshes(self) -> None:
+        with TemporaryDirectory(dir=Path(__file__).parent) as temporary:
+            cache_dir = Path(temporary)
+            manifest = build_catalog_manifest_from_upstream(
+                [{"id": 1, "type": "Support", "name": "Cached card", "cost": "1 Hydro"}],
+                catalog_id="cached-catalog",
+                game_version="7.0",
+                revision="cached-revision",
+                source={"name": "injected"},
+            )
+            destination = cache_dir / "latest.catalog.json"
+            destination.write_text(json.dumps(manifest), encoding="utf-8")
+            os.utime(destination, (1, 1))
+            with (
+                patch.dict(os.environ, {
+                    "GIL_CATALOG_OFFLINE": "1",
+                    "GIL_CATALOG_MAX_AGE_HOURS": "1",
+                }),
+                patch("gil_replay.catalog_fetch.synchronize_current_catalog") as synchronize,
+            ):
+                catalog = resolve_default_catalog(cache_dir=cache_dir)
+                synchronize.assert_not_called()
+            self.assertEqual(catalog.revision, "cached-revision")
+
     def test_offline_without_cache_has_actionable_failure(self) -> None:
         with (
             TemporaryDirectory(dir=Path(__file__).parent) as temporary,
