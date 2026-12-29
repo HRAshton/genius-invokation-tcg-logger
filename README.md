@@ -179,7 +179,10 @@ without an external signature they do not establish who created the recording.
 For a report built afterward from a supplied recording, hashes and timestamp
 links do not prove that the recording originally produced the log. Inspect
 the evidence itself before drawing conclusions. Fixed frame masks are not a
-guarantee of anonymity; inspect screenshots before sharing.
+guarantee of anonymity; inspect screenshots before sharing. The copied log and
+HTML may contain private hand identities and other private observations even
+when all screenshots are masked. Treat the entire proof package as private;
+there is no public-redacted export format.
 
 Catalog synchronization uses a persistent kernel-backed lock file
 (`*.lock.v2`). Its existence does not mean synchronization is in progress.

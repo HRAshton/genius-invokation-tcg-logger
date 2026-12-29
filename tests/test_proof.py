@@ -218,13 +218,15 @@ class ProofTests(unittest.TestCase):
             result = verify_proof_package(output, video_path)
             self.assertTrue(result["valid"], result["errors"])
             self.assertTrue(any("not independently linked" in warning for warning in result["warnings"]))
-            for change in ("omit", "timestamp", "evidence", "event", "match_id"):
+            for change in ("omit", "timestamp", "source_timestamp", "evidence", "event", "match_id"):
                 with self.subTest(change=change):
                     altered = copy.deepcopy(manifest)
                     if change == "omit":
                         altered["frames"].pop()
                     elif change == "timestamp":
                         altered["frames"][0]["at_ms"] += 1
+                    elif change == "source_timestamp":
+                        altered["frames"][0]["source_at_ms"] += 100
                     elif change == "evidence":
                         altered["frames"][1]["evidence"] = []
                     elif change == "event":
