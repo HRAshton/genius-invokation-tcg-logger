@@ -22,6 +22,9 @@ from scipy.optimize import linear_sum_assignment
 from .action_banners import BannerEpisodes, observe_action_banner
 from .atomic_files import atomic_write_bytes
 from .battle import BattleCounterDetector
+from .boundaries import BoundaryConfig as BoundaryConfig
+from .boundaries import BoundaryEvent as BoundaryEvent
+from .boundaries import MatchBoundaryDetector as MatchBoundaryDetector
 from .capture import _windows_desktop_capture_source as _windows_desktop_capture_source
 from .capture import iter_stream_frames as iter_stream_frames
 from .catalog import CardCatalog
@@ -107,80 +110,6 @@ def _peak_rss_bytes() -> int | None:
         resource.getrusage(resource.RUSAGE_SELF).ru_maxrss  # type: ignore[attr-defined]
     )
     return peak if sys.platform == "darwin" else peak * 1024
-
-
-@dataclass(frozen=True)
-class BoundaryConfig:
-    enter_score: float = 0.65
-    exit_score: float = 0.38
-    enter_ms: int = 1000
-    exit_ms: int = 4000
-
-
-@dataclass(frozen=True)
-class BoundaryEvent:
-    kind: str
-    at_ms: int
-    reason: str
-    observed_since_ms: int
-
-
-class MatchBoundaryDetector:
-    """Debounced OUTSIDE/MATCH machine for uninterrupted TCG matches."""
-
-    def __init__(self, config: BoundaryConfig | None = None):
-        self.config = config or BoundaryConfig()
-        self.state = "outside"
-        self._present_since: int | None = None
-        self._absent_since: int | None = None
-
-    def update(
-        self, at_ms: int, score: float, *, explicit_end: bool = False
-    ) -> list[BoundaryEvent]:
-        events: list[BoundaryEvent] = []
-        if self.state == "outside":
-            if score >= self.config.enter_score:
-                self._present_since = at_ms if self._present_since is None else self._present_since
-                if at_ms - self._present_since >= self.config.enter_ms:
-                    events.append(
-                        BoundaryEvent(
-                            "match_started", at_ms, "tcg_field_stable", self._present_since
-                        )
-                    )
-                    self.state = "match"
-                    self._present_since = None
-                    self._absent_since = None
-            else:
-                self._present_since = None
-            return events
-
-        if explicit_end:
-            events.append(BoundaryEvent("match_ended", at_ms, "result_screen", at_ms))
-            self.state = "outside"
-            self._present_since = None
-            self._absent_since = None
-            return events
-
-        if score <= self.config.exit_score:
-            self._absent_since = at_ms if self._absent_since is None else self._absent_since
-            if at_ms - self._absent_since >= self.config.exit_ms:
-                events.append(
-                    BoundaryEvent("match_ended", at_ms, "tcg_field_absent", self._absent_since)
-                )
-                self.state = "outside"
-                self._present_since = None
-                self._absent_since = None
-        else:
-            self._absent_since = None
-        return events
-
-    def finish(self, at_ms: int) -> list[BoundaryEvent]:
-        if self.state != "match":
-            return []
-        self.state = "outside"
-        self._present_since = None
-        self._absent_since = None
-        return [BoundaryEvent("match_ended", at_ms, "source_ended", at_ms)]
 
 
 @dataclass(frozen=True)
