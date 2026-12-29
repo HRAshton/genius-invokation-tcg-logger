@@ -1,0 +1,563 @@
+{
+  "1.mkv": {
+    "frame_count": 13343,
+    "samples": [
+      {
+        "frame": 0,
+        "phase": null,
+        "score": 0.424,
+        "neutral": null,
+        "neutral_score": 0.0
+      },
+      {
+        "frame": 1906,
+        "phase": null,
+        "score": 0.742,
+        "neutral": null,
+        "neutral_score": 0.0
+      },
+      {
+        "frame": 3812,
+        "phase": null,
+        "score": 0.615,
+        "neutral": null,
+        "neutral_score": 0.0
+      },
+      {
+        "frame": 5718,
+        "phase": null,
+        "score": 0.432,
+        "neutral": null,
+        "neutral_score": 0.0
+      },
+      {
+        "frame": 7624,
+        "phase": null,
+        "score": 0.778,
+        "neutral": null,
+        "neutral_score": 0.0
+      },
+      {
+        "frame": 9530,
+        "phase": null,
+        "score": 0.397,
+        "neutral": null,
+        "neutral_score": 0.0
+      },
+      {
+        "frame": 11436,
+        "phase": null,
+        "score": 0.747,
+        "neutral": null,
+        "neutral_score": 0.0
+      },
+      {
+        "frame": 13342,
+        "error": "decode_failed"
+      }
+    ],
+    "phases": {
+      "unknown": 8
+    }
+  },
+  "2.mkv": {
+    "frame_count": 16626,
+    "samples": [
+      {
+        "frame": 0,
+        "phase": null,
+        "score": 0.415,
+        "neutral": null,
+        "neutral_score": 0.0
+      },
+      {
+        "frame": 2375,
+        "phase": null,
+        "score": 0.778,
+        "neutral": null,
+        "neutral_score": 0.0
+      },
+      {
+        "frame": 4750,
+        "phase": null,
+        "score": 0.774,
+        "neutral": null,
+        "neutral_score": 0.0
+      },
+      {
+        "frame": 7125,
+        "phase": null,
+        "score": 0.752,
+        "neutral": null,
+        "neutral_score": 0.0
+      },
+      {
+        "frame": 9500,
+        "phase": null,
+        "score": 0.76,
+        "neutral": "localized_phase_banner",
+        "neutral_score": 0.79
+      },
+      {
+        "frame": 11875,
+        "phase": null,
+        "score": 0.463,
+        "neutral": null,
+        "neutral_score": 0.0
+      },
+      {
+        "frame": 14250,
+        "phase": null,
+        "score": 0.775,
+        "neutral": null,
+        "neutral_score": 0.0
+      },
+      {
+        "frame": 16625,
+        "phase": null,
+        "score": 0.113,
+        "neutral": null,
+        "neutral_score": 0.0
+      }
+    ],
+    "phases": {
+      "unknown": 8
+    }
+  },
+  "2026-09-11 14-55-53.mp4": {
+    "frame_count": 18571,
+    "samples": [
+      {
+        "frame": 0,
+        "phase": null,
+        "score": 0.318,
+        "neutral": null,
+        "neutral_score": 0.0
+      },
+      {
+        "frame": 2652,
+        "phase": null,
+        "score": 0.323,
+        "neutral": null,
+        "neutral_score": 0.0
+      },
+      {
+        "frame": 5305,
+        "phase": null,
+        "score": 0.428,
+        "neutral": "reroll",
+        "neutral_score": 0.8
+      },
+      {
+        "frame": 7958,
+        "phase": null,
+        "score": 0.366,
+        "neutral": null,
+        "neutral_score": 0.0
+      },
+      {
+        "frame": 10611,
+        "phase": null,
+        "score": 0.361,
+        "neutral": null,
+        "neutral_score": 0.0
+      },
+      {
+        "frame": 13264,
+        "phase": null,
+        "score": 0.303,
+        "neutral": null,
+        "neutral_score": 0.0
+      },
+      {
+        "frame": 15917,
+        "phase": null,
+        "score": 0.346,
+        "neutral": "localized_phase_banner",
+        "neutral_score": 0.79
+      },
+      {
+        "frame": 18570,
+        "error": "decode_failed"
+      }
+    ],
+    "phases": {
+      "unknown": 8
+    }
+  },
+  "3.mkv": {
+    "frame_count": 20803,
+    "samples": [
+      {
+        "frame": 0,
+        "phase": null,
+        "score": 0.448,
+        "neutral": "roll_result",
+        "neutral_score": 0.76
+      },
+      {
+        "frame": 2971,
+        "phase": null,
+        "score": 0.771,
+        "neutral": null,
+        "neutral_score": 0.0
+      },
+      {
+        "frame": 5943,
+        "phase": "end_phase",
+        "score": 0.904,
+        "neutral": "localized_phase_banner",
+        "neutral_score": 0.79
+      },
+      {
+        "frame": 8915,
+        "phase": null,
+        "score": 0.744,
+        "neutral": null,
+        "neutral_score": 0.0
+      },
+      {
+        "frame": 11886,
+        "phase": null,
+        "score": 0.772,
+        "neutral": null,
+        "neutral_score": 0.0
+      },
+      {
+        "frame": 14858,
+        "phase": null,
+        "score": 0.627,
+        "neutral": null,
+        "neutral_score": 0.0
+      },
+      {
+        "frame": 17830,
+        "phase": "end_phase",
+        "score": 0.903,
+        "neutral": null,
+        "neutral_score": 0.0
+      },
+      {
+        "frame": 20802,
+        "error": "decode_failed"
+      }
+    ],
+    "phases": {
+      "unknown": 6,
+      "end_phase": 2
+    }
+  },
+  "4.mkv": {
+    "frame_count": 15438,
+    "samples": [
+      {
+        "frame": 0,
+        "phase": null,
+        "score": 0.387,
+        "neutral": null,
+        "neutral_score": 0.0
+      },
+      {
+        "frame": 2205,
+        "phase": null,
+        "score": 0.625,
+        "neutral": null,
+        "neutral_score": 0.0
+      },
+      {
+        "frame": 4410,
+        "phase": null,
+        "score": 0.738,
+        "neutral": null,
+        "neutral_score": 0.0
+      },
+      {
+        "frame": 6615,
+        "phase": "reroll",
+        "score": 0.977,
+        "neutral": "reroll",
+        "neutral_score": 0.74
+      },
+      {
+        "frame": 8821,
+        "phase": null,
+        "score": 0.74,
+        "neutral": null,
+        "neutral_score": 0.0
+      },
+      {
+        "frame": 11026,
+        "phase": null,
+        "score": 0.759,
+        "neutral": null,
+        "neutral_score": 0.0
+      },
+      {
+        "frame": 13231,
+        "phase": null,
+        "score": 0.623,
+        "neutral": null,
+        "neutral_score": 0.0
+      },
+      {
+        "frame": 15437,
+        "error": "decode_failed"
+      }
+    ],
+    "phases": {
+      "unknown": 7,
+      "reroll": 1
+    }
+  },
+  "5.mkv": {
+    "frame_count": 19969,
+    "samples": [
+      {
+        "frame": 0,
+        "phase": null,
+        "score": 0.508,
+        "neutral": null,
+        "neutral_score": 0.0
+      },
+      {
+        "frame": 2852,
+        "phase": null,
+        "score": 0.403,
+        "neutral": null,
+        "neutral_score": 0.0
+      },
+      {
+        "frame": 5705,
+        "phase": null,
+        "score": 0.777,
+        "neutral": null,
+        "neutral_score": 0.0
+      },
+      {
+        "frame": 8557,
+        "phase": null,
+        "score": 0.764,
+        "neutral": null,
+        "neutral_score": 0.0
+      },
+      {
+        "frame": 11410,
+        "phase": "end_phase",
+        "score": 0.904,
+        "neutral": null,
+        "neutral_score": 0.0
+      },
+      {
+        "frame": 14262,
+        "phase": null,
+        "score": 0.738,
+        "neutral": null,
+        "neutral_score": 0.0
+      },
+      {
+        "frame": 17115,
+        "phase": "end_phase",
+        "score": 0.905,
+        "neutral": null,
+        "neutral_score": 0.0
+      },
+      {
+        "frame": 19968,
+        "error": "decode_failed"
+      }
+    ],
+    "phases": {
+      "unknown": 6,
+      "end_phase": 2
+    }
+  },
+  "6.mkv": {
+    "frame_count": 26114,
+    "samples": [
+      {
+        "frame": 0,
+        "phase": null,
+        "score": 0.363,
+        "neutral": null,
+        "neutral_score": 0.0
+      },
+      {
+        "frame": 3730,
+        "phase": null,
+        "score": 0.733,
+        "neutral": null,
+        "neutral_score": 0.0
+      },
+      {
+        "frame": 7460,
+        "phase": "reroll",
+        "score": 0.948,
+        "neutral": "reroll",
+        "neutral_score": 0.74
+      },
+      {
+        "frame": 11191,
+        "phase": null,
+        "score": 0.778,
+        "neutral": null,
+        "neutral_score": 0.0
+      },
+      {
+        "frame": 14921,
+        "phase": null,
+        "score": 0.754,
+        "neutral": null,
+        "neutral_score": 0.0
+      },
+      {
+        "frame": 18652,
+        "phase": "end_phase",
+        "score": 0.903,
+        "neutral": null,
+        "neutral_score": 0.0
+      },
+      {
+        "frame": 22382,
+        "phase": null,
+        "score": 0.74,
+        "neutral": null,
+        "neutral_score": 0.0
+      },
+      {
+        "frame": 26113,
+        "error": "decode_failed"
+      }
+    ],
+    "phases": {
+      "unknown": 6,
+      "reroll": 1,
+      "end_phase": 1
+    }
+  },
+  "7.mkv": {
+    "frame_count": 20632,
+    "samples": [
+      {
+        "frame": 0,
+        "phase": null,
+        "score": 0.419,
+        "neutral": null,
+        "neutral_score": 0.0
+      },
+      {
+        "frame": 2947,
+        "phase": null,
+        "score": 0.743,
+        "neutral": null,
+        "neutral_score": 0.0
+      },
+      {
+        "frame": 5894,
+        "phase": null,
+        "score": 0.782,
+        "neutral": null,
+        "neutral_score": 0.0
+      },
+      {
+        "frame": 8841,
+        "phase": null,
+        "score": 0.367,
+        "neutral": null,
+        "neutral_score": 0.0
+      },
+      {
+        "frame": 11789,
+        "phase": null,
+        "score": 0.78,
+        "neutral": null,
+        "neutral_score": 0.0
+      },
+      {
+        "frame": 14736,
+        "phase": null,
+        "score": 0.618,
+        "neutral": null,
+        "neutral_score": 0.0
+      },
+      {
+        "frame": 17683,
+        "phase": null,
+        "score": 0.781,
+        "neutral": null,
+        "neutral_score": 0.0
+      },
+      {
+        "frame": 20631,
+        "phase": null,
+        "score": 0.41,
+        "neutral": null,
+        "neutral_score": 0.0
+      }
+    ],
+    "phases": {
+      "unknown": 8
+    }
+  },
+  "Genshin Impact - Genius Invocation Dump 12.mp4": {
+    "frame_count": 145011,
+    "samples": [
+      {
+        "frame": 0,
+        "phase": null,
+        "score": 0.417,
+        "neutral": null,
+        "neutral_score": 0.0
+      },
+      {
+        "frame": 20715,
+        "phase": null,
+        "score": 0.739,
+        "neutral": null,
+        "neutral_score": 0.0
+      },
+      {
+        "frame": 41431,
+        "phase": "end_phase",
+        "score": 0.9,
+        "neutral": "localized_phase_banner",
+        "neutral_score": 0.79
+      },
+      {
+        "frame": 62147,
+        "phase": null,
+        "score": 0.782,
+        "neutral": null,
+        "neutral_score": 0.0
+      },
+      {
+        "frame": 82862,
+        "phase": null,
+        "score": 0.768,
+        "neutral": null,
+        "neutral_score": 0.0
+      },
+      {
+        "frame": 103578,
+        "phase": null,
+        "score": 0.343,
+        "neutral": null,
+        "neutral_score": 0.0
+      },
+      {
+        "frame": 124294,
+        "phase": null,
+        "score": 0.413,
+        "neutral": null,
+        "neutral_score": 0.0
+      },
+      {
+        "frame": 145010,
+        "error": "decode_failed"
+      }
+    ],
+    "phases": {
+      "unknown": 7,
+      "end_phase": 1
+    }
+  }
+}
