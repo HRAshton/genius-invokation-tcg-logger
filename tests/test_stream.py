@@ -1702,6 +1702,32 @@ class MatchContextTests(unittest.TestCase):
             self.assertEqual(unresolved[-1]["payload"]["reason"], "completion_not_confirmed")
             self.assertEqual(recorder.writer.state["players"]["player"]["hand_count"], 5)
 
+    def test_missing_battle_counter_remains_unknown_at_match_end(self) -> None:
+        for reason, victory in (("source_ended", False), ("result_screen", True)):
+            with self.subTest(reason=reason), TemporaryDirectory() as temporary:
+                directory = Path(temporary)
+                recorder = MatchRecorder(
+                    output_directory=directory,
+                    journal_path=directory / "session.ndjson",
+                    session_id="unknown-total",
+                    match_number=1,
+                    observer_id="player",
+                    opponent_id="opponent",
+                    source="fixture.mkv",
+                    fps=4.0,
+                    boundary=BoundaryEvent("match_started", 0, "tcg_field_stable", 0),
+                )
+                recorder.end(BoundaryEvent("match_ended", 1000, reason, 1000), victory=victory)
+                self.assertIsNone(recorder.writer.state["battle"]["total"])
+                self.assertFalse(recorder.writer.state["battle"]["active"])
+                self.assertFalse(any(
+                    event["kind"] == "battle_counter_observed"
+                    for event in recorder.writer.events
+                ))
+                ended = next(event for event in recorder.writer.events
+                             if event["kind"] == "battle_ended")
+                self.assertIsNone(ended["payload"]["total"])
+
     def test_battle_can_advance_during_an_existing_round(self) -> None:
         with TemporaryDirectory(dir=Path(__file__).parent) as temporary:
             directory = Path(temporary)
