@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import os
 import re
 import shutil
@@ -409,7 +410,11 @@ def iter_stream_frames(
     realtime: bool = False,
 ) -> Iterator[tuple[int, np.ndarray]]:
     """Decode a local file, direct media URL, or ffmpeg-supported stream."""
-    command = ["ffmpeg", "-hide_banner", "-loglevel", "error"]
+    if not math.isfinite(fps) or fps <= 0:
+        raise ValueError("fps must be finite and greater than zero")
+    if width <= 0 or height <= 0:
+        raise ValueError("frame dimensions must be positive")
+    command = ["ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error"]
     if realtime:
         command.append("-re")
 
@@ -450,11 +455,36 @@ def iter_stream_frames(
             frame = np.frombuffer(data, dtype=np.uint8).reshape((height, width, 3)).copy()
             yield round(index * 1000 / fps), frame
             index += 1
-    finally:
+    except BaseException as error:
         process.stdout.close()
-        return_code = process.wait()
+        try:
+            _stop_ffmpeg(process)
+        except (OSError, subprocess.TimeoutExpired) as cleanup_error:
+            error.add_note(f"ffmpeg cleanup failed: {cleanup_error}")
+        raise
+    else:
+        process.stdout.close()
+        try:
+            return_code = process.wait(timeout=5)
+        except subprocess.TimeoutExpired as error:
+            try:
+                _stop_ffmpeg(process)
+            except (OSError, subprocess.TimeoutExpired) as cleanup_error:
+                error.add_note(f"ffmpeg cleanup failed: {cleanup_error}")
+            raise RuntimeError("ffmpeg did not exit after end of stream") from error
         if return_code != 0:
             raise RuntimeError(f"ffmpeg stream failed with status {return_code}")
+
+
+def _stop_ffmpeg(process: subprocess.Popen) -> None:
+    """Terminate an abandoned decoder, escalating if it does not exit."""
+    if process.poll() is None:
+        process.terminate()
+    try:
+        process.wait(timeout=5)
+    except subprocess.TimeoutExpired:
+        process.kill()
+        process.wait(timeout=5)
 
 
 class PhaseSegmenter:
@@ -2721,8 +2751,9 @@ def run_stream_logger(
         banner_episodes = BannerEpisodes()
         analyzer.reset_geometry()
 
+    frames = iter_stream_frames(source, fps=fps, realtime=realtime)
     try:
-        for at_ms, frame in iter_stream_frames(source, fps=fps, realtime=realtime):
+        for at_ms, frame in frames:
             analyzed_frame_count += 1
             last_at_ms = at_ms
             last_frame = frame
@@ -2808,6 +2839,10 @@ def run_stream_logger(
     else:
         for boundary in boundary_detector.finish(last_at_ms):
             save_end(boundary, proof_frame=last_frame)
+    finally:
+        close = getattr(frames, "close", None)
+        if close is not None:
+            close()
 
     elapsed_seconds = time.perf_counter() - started_at
     media_seconds = last_at_ms / 1000.0
