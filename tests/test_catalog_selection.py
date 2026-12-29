@@ -7,8 +7,12 @@ from gil_replay.local_catalog import rgb_templates
 from gil_replay.preview_roster import selection_roster, selection_detail, selected_slot
 
 
+from catalog_fixtures import require_snapshot_files
+
+
 class CatalogSelectionTest(unittest.TestCase):
     def test_live_roster_and_occluded_portrait(self):
+        require_snapshot_files(self, "character_faces.npz")
         path=Path(__file__).parent/'fixtures/encounter/selection_rhodeia.png'
         frame=np.asarray(Image.open(path).convert('RGB')).copy()
         faces={int(k):v for k,v in rgb_templates('characters').items()}

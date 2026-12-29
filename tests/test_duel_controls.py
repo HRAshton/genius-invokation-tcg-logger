@@ -13,6 +13,9 @@ def frame(name):
     return cv2.cvtColor(cv2.imread(str(FIXTURES / (name + '.png'))), cv2.COLOR_BGR2RGB)
 
 
+from catalog_fixtures import require_snapshot_files
+
+
 class DuelControlsTests(unittest.TestCase):
     def test_challenge_ui_and_modal(self):
         pre = frame('duel-challenge-prebattle')
@@ -31,6 +34,7 @@ class DuelControlsTests(unittest.TestCase):
         self.assertTrue(phone_screens.prebattle_controls(image))
 
     def test_repeated_catalog_matches(self):
+        require_snapshot_files(self, "character_faces.npz")
         image = frame('duel-initial-roster')
         refs = local_catalog.rgb_templates('characters')
         result = phone_screens.preview_portraits(image, refs, allow_catalog_duplicates=True)

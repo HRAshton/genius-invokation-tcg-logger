@@ -8,8 +8,12 @@ from gil_replay.local_catalog import rgb_templates
 from gil_replay.preview_roster import action_roster
 
 
+from catalog_fixtures import require_snapshot_files
+
+
 class ActionRosterTests(unittest.TestCase):
     def test_visible_action_portraits_without_deck(self):
+        require_snapshot_files(self, "character_faces.npz")
         frame=cv2.cvtColor(cv2.imread(str(Path(__file__).parent/'fixtures/phone-fischl.png')),
                            cv2.COLOR_BGR2RGB)
         faces=rgb_templates('characters')
