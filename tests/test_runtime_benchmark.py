@@ -20,7 +20,7 @@ class RuntimeBenchmarkTests(unittest.TestCase):
         return source, catalog, hashlib.sha256(source.read_bytes()).hexdigest()
 
     @staticmethod
-    def worker(_source, _catalog, output, _fps, _proof):
+    def worker(_source, _catalog, output, _fps, _proof, _schema_version):
         writer = LedgerWriter({"match_id": "runtime-fixture", "players": [{"id": "player"}]})
         path = output / "match.gil.json"
         path.write_text(json.dumps(writer.bundle()), encoding="utf-8")

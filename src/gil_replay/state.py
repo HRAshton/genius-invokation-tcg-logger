@@ -186,6 +186,12 @@ def apply_event(state: dict[str, Any], event: dict[str, Any]) -> dict[str, Any]:
         result["phase"] = str(payload.get("phase", "roll"))
         for player in result["players"].values():
             player["ended_round"] = None if nullable else False
+            if nullable:
+                player["dice"] = {}
+                player["dice_total"] = None
+                if payload.get("unobserved_round_draw"):
+                    player["hand_count"] = None
+                    player["deck_count"] = None
     elif kind == "turn_started":
         result["priority_player"] = str(payload.get("player_id", actor))
         result["phase"] = str(payload.get("phase", "action"))
@@ -199,6 +205,22 @@ def apply_event(state: dict[str, Any], event: dict[str, Any]) -> dict[str, Any]:
             raise ReplayError(f"Invalid character slot: {slot}")
         characters[slot]["catalog_id"] = str(payload["character_id"])
         characters[slot]["name_en"] = str(payload["name_en"])
+    elif nullable and kind == "character_state_observed":
+        player = _player(result, str(payload["player_id"]))
+        character_id = payload["character_id"]
+        if not isinstance(character_id, str) or not character_id or character_id == "active":
+            raise ReplayError("Absolute character observation requires a stable character ID")
+        character = _resolve_character(player, character_id, nullable=True)
+        assert character is not None
+        for key in ("hp", "max_hp", "energy", "max_energy"):
+            if key in payload:
+                character[key] = _nullable_count(payload[key])
+        character["defeated"] = None if character["hp"] is None else character["hp"] == 0
+    elif nullable and kind == "player_counts_observed":
+        player = _player(result, str(actor))
+        for key in ("hand_count", "deck_count"):
+            if key in payload:
+                player[key] = _nullable_count(payload[key])
     elif kind == "character_roster_reset":
         player = _player(result, str(actor))
         if nullable:
@@ -214,7 +236,8 @@ def apply_event(state: dict[str, Any], event: dict[str, Any]) -> dict[str, Any]:
         player = _player(result, str(actor))
         player["visible_hand"] = deepcopy(list(payload.get("cards", [])))
         if payload.get("observed_count") is not None:
-            player["hand_count"] = int(payload["observed_count"])
+            player["hand_count"] = (_nullable_count(payload["observed_count"])
+                                    if nullable else int(payload["observed_count"]))
     elif kind == "cards_drawn":
         player = _player(result, str(actor))
         count = int(payload["count"])

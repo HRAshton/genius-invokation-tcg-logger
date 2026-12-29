@@ -26,6 +26,7 @@ def build_auto_bundle(
     match_id: str | None = None,
     fps: float = 4.0,
     catalog: Any | None = None,
+    schema_version: int = 3,
 ) -> dict[str, Any]:
     """Analyze a recording with the same canonical pipeline as ``stream``."""
     resolved_video = video.resolve()
@@ -41,6 +42,7 @@ def build_auto_bundle(
             catalog=catalog,
             proof_reports=False,
             match_id=resolved_match_id,
+            schema_version=schema_version,
         )
         matches = [Path(value) for value in summary["matches"]]
         if len(matches) != 1:

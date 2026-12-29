@@ -42,6 +42,7 @@ class ReplayV4Tests(unittest.TestCase):
 
     def test_observations_establish_known_values_without_guessing_other_fields(self):
         writer = writer_v4()
+        writer.append(at_ms=0, kind="round_started", payload={"round": 1})
         writer.append(at_ms=1, kind="hand_snapshot", actor="player",
                       payload={"cards": [], "observed_count": 4})
         writer.append(at_ms=2, kind="cards_drawn", actor="player", payload={"count": 1})
@@ -51,7 +52,6 @@ class ReplayV4Tests(unittest.TestCase):
         writer.append(at_ms=5, kind="energy_changed",
                       payload={"player_id": "player", "character_id": "slot-1", "value": 2})
         writer.append(at_ms=6, kind="battle_counter_observed", payload={"index": 2, "total": 3})
-        writer.append(at_ms=7, kind="round_started", payload={"round": 1})
         player = writer.state["players"]["player"]
         self.assertEqual(player["hand_count"], 5)
         self.assertIsNone(player["deck_count"])
@@ -59,6 +59,21 @@ class ReplayV4Tests(unittest.TestCase):
         self.assertEqual(player["characters"]["slot-1"]["energy"], 2)
         self.assertIsNone(player["characters"]["slot-1"]["max_energy"])
         self.assertEqual(writer.state["battle"]["index"], 2)
+        self.assertTrue(verify_bundle(writer.bundle())["valid"])
+
+    def test_absolute_observation_and_unobserved_round_draw(self):
+        writer = writer_v4()
+        writer.append(at_ms=1, kind="character_state_observed",
+                      payload={"player_id": "player", "character_id": "slot-1", "hp": 8})
+        writer.append(at_ms=2, kind="damage", payload={"target_player": "player",
+                      "target_character": "slot-1", "amount": 2})
+        self.assertEqual(writer.state["players"]["player"]["characters"]["slot-1"]["hp"], 6)
+        writer.append(at_ms=3, kind="player_counts_observed", actor="player",
+                      payload={"hand_count": 4, "deck_count": 20})
+        writer.append(at_ms=4, kind="round_started",
+                      payload={"round": 2, "unobserved_round_draw": True})
+        self.assertIsNone(writer.state["players"]["player"]["hand_count"])
+        self.assertIsNone(writer.state["players"]["player"]["deck_count"])
         self.assertTrue(verify_bundle(writer.bundle())["valid"])
 
     def test_conflicting_count_becomes_unknown_and_negative_count_is_invalid(self):
