@@ -174,6 +174,46 @@ class ProofTests(unittest.TestCase):
             self.assertFalse(result["valid"])
             self.assertTrue(any("file hash mismatch" in value for value in result["errors"]))
 
+    def test_verifier_checks_frame_references_even_after_manifest_reseal(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            log_path = root / "source.gil.json"
+            video_path = root / "source.mkv"
+            output = root / "proof"
+            log_path.write_text(json.dumps(_bundle()), encoding="utf-8")
+            video_path.write_bytes(b"fixture-video")
+
+            def fake_extract(_video, timestamp, destination, redact=True):
+                destination.write_bytes(f"frame:{timestamp}:{redact}".encode())
+
+            with (
+                patch("gil_replay.proof.probe_video", return_value={
+                    "duration_seconds": 3.0, "width": 1920, "height": 1080,
+                }),
+                patch("gil_replay.proof.extract_frame", side_effect=fake_extract),
+            ):
+                manifest = build_proof_package(log_path, video_path, output)
+            result = verify_proof_package(output, video_path)
+            self.assertTrue(result["valid"], result["errors"])
+            self.assertTrue(any("not independently linked" in warning for warning in result["warnings"]))
+            for change in ("omit", "timestamp", "evidence", "event", "match_id"):
+                with self.subTest(change=change):
+                    altered = copy.deepcopy(manifest)
+                    if change == "omit":
+                        altered["frames"].pop()
+                    elif change == "timestamp":
+                        altered["frames"][0]["at_ms"] += 1
+                    elif change == "evidence":
+                        altered["frames"][1]["evidence"] = []
+                    elif change == "event":
+                        altered["frames"][0]["event_seqs"] = []
+                    else:
+                        altered["log"]["match_id"] = "unrelated-match"
+                    altered.pop("seal")
+                    altered["seal"] = sha256_value(altered)
+                    (output / "manifest.json").write_text(json.dumps(altered), encoding="utf-8")
+                    self.assertFalse(verify_proof_package(output)["valid"])
+
     def test_manifest_seal_is_canonical(self) -> None:
         manifest = {"format": "gil-proof-package", "version": 1}
         manifest["seal"] = sha256_value(manifest)
