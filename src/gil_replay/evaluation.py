@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import hashlib
-import json
 from collections import defaultdict
 from pathlib import Path
 from typing import Any
@@ -9,6 +8,7 @@ from typing import Any
 import numpy as np
 from scipy.optimize import linear_sum_assignment
 
+from .canonical import strict_json_loads
 from .ledger import verify_bundle
 
 
@@ -243,7 +243,7 @@ def evaluate_dataset(
         # symlink pointing outside the dataset.
         bundle_path = _safe_relative(bundle_root, str(bundles[0].relative_to(bundle_root)))
         try:
-            bundle = json.loads(bundle_path.read_text(encoding="utf-8"))
+            bundle = strict_json_loads(bundle_path.read_text(encoding="utf-8"))
         except (OSError, ValueError, RecursionError) as error:
             integrity_errors.append(f"{fixture_id}: cannot read bundle: {error}")
             by_video[fixture_id] = _blank_metrics()
@@ -355,7 +355,7 @@ def evaluate_dataset(
 
 
 def load_annotations(path: Path) -> dict[str, Any]:
-    value = json.loads(path.read_text(encoding="utf-8"))
+    value = strict_json_loads(path.read_text(encoding="utf-8"))
     if not isinstance(value, dict):
         raise EvaluationError("Annotation root must be an object")
     return value
