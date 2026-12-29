@@ -1,4 +1,5 @@
 import json
+import multiprocessing
 import unittest
 from io import BytesIO
 from pathlib import Path
@@ -12,7 +13,8 @@ from gil_replay.catalog import CardCatalog, CatalogError
 from gil_replay.catalog_fetch import (
     CATALOG_LOCALE,
     _artwork_features,
-    _lock_owner_is_dead,
+    _catalog_lock,
+    CatalogFetchError,
     build_catalog_from_static_payloads,
     synchronize_current_catalog,
 )
@@ -28,6 +30,12 @@ def _image_bytes(color: tuple[int, int, int], accent: tuple[int, int, int]) -> b
     stream = BytesIO()
     image.save(stream, format="PNG")
     return stream.getvalue()
+
+
+def _hold_catalog_lock(destination, ready, release):
+    with _catalog_lock(destination):
+        ready.set()
+        release.wait(60)
 
 
 class CatalogFetchTests(unittest.TestCase):
@@ -55,20 +63,35 @@ class CatalogFetchTests(unittest.TestCase):
         self.assertEqual([item["id"] for item in manifest["cards"]], ["2"])
         self.assertEqual(manifest["source"]["records_dropped"]["action_cards"], 1)
 
-    def test_dead_process_lock_is_recoverable_without_waiting_for_timeout(self) -> None:
-        with TemporaryDirectory(dir=Path(__file__).parent) as temporary:
-            lock = Path(temporary) / "latest.catalog.json.lock"
-            lock.write_text("99999999\n", encoding="ascii")
-            with patch("gil_replay.catalog_fetch.os.kill", side_effect=ProcessLookupError):
-                self.assertTrue(_lock_owner_is_dead(lock))
-
-    def test_live_process_lock_is_not_removed(self) -> None:
-        with TemporaryDirectory(dir=Path(__file__).parent) as temporary:
-            lock = Path(temporary) / "latest.catalog.json.lock"
-            lock.write_text("12345\n", encoding="ascii")
-            with patch("gil_replay.catalog_fetch.os.kill", return_value=None):
-                self.assertFalse(_lock_owner_is_dead(lock))
-            self.assertTrue(lock.exists())
+    def test_kernel_lock_contention_and_abandoned_owner_recovery(self) -> None:
+        # Spawn works on Windows and Linux and uses actual OS locks.
+        context = multiprocessing.get_context("spawn")
+        with TemporaryDirectory() as temporary:
+            destination = Path(temporary) / "latest.catalog.json"
+            ready = context.Event()
+            release = context.Event()
+            owner = context.Process(target=_hold_catalog_lock, args=(destination, ready, release))
+            owner.start()
+            try:
+                self.assertTrue(ready.wait(30), "Child did not acquire catalog lock")
+                with patch("gil_replay.catalog_fetch.LOCK_WAIT_SECONDS", 0.2):
+                    with self.assertRaisesRegex(CatalogFetchError, "Timed out"):
+                        with _catalog_lock(destination):
+                            self.fail("Two catalog writers acquired the same lock")
+                self.assertTrue(owner.is_alive(), "Lock acquisition killed the active writer")
+                owner.terminate()
+                owner.join(10)
+                self.assertFalse(owner.is_alive())
+                with patch("gil_replay.catalog_fetch.LOCK_WAIT_SECONDS", 1):
+                    with _catalog_lock(destination):
+                        pass
+                self.assertTrue(destination.with_suffix(".json.lock.v2").exists())
+            finally:
+                release.set()
+                if owner.is_alive():
+                    owner.terminate()
+                owner.join(10)
+                owner.close()
 
     def test_failed_feature_build_releases_catalog_lock(self) -> None:
         characters = []
@@ -97,7 +120,9 @@ class CatalogFetchTests(unittest.TestCase):
                         CatalogError("feature failed")
                     ),
                 )
-            self.assertFalse(destination.with_suffix(".json.lock").exists())
+            with patch("gil_replay.catalog_fetch.LOCK_WAIT_SECONDS", 0.2):
+                with _catalog_lock(destination):
+                    pass
             self.assertEqual(destination.read_text(encoding="utf-8"), "last-valid-cache")
 
     def test_shared_skill_ids_are_merged_across_character_variants(self) -> None:

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import errno
 import hashlib
 import json
 import os
@@ -8,7 +9,7 @@ import time
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from concurrent.futures import TimeoutError as FuturesTimeoutError
-from contextlib import contextmanager, suppress
+from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from io import BytesIO
@@ -35,7 +36,6 @@ CATALOG_LOCALE = "CHS"
 FULL_TEMPLATE_SIZE = (42, 72)
 INNER_TEMPLATE_SIZE = (32, 56)
 TOP_TEMPLATE_SIZE = (56, 24)
-LOCK_STALE_SECONDS = 30 * 60
 LOCK_WAIT_SECONDS = 10 * 60
 ProgressCallback = Callable[[str, int, int], None]
 
@@ -214,63 +214,40 @@ def _write_templates_atomic(
         )
 
 
-def _lock_owner_is_dead(lock_path: Path) -> bool:
-    """Return whether a well-formed lock belongs to a process that has exited.
-
-    A cancelled catalog download must not make the next normal application run
-    wait for the stale-lock timeout.  Invalid or foreign locks remain protected
-    by the normal age limit rather than being removed speculatively.
-    """
-    try:
-        pid_text = lock_path.read_text(encoding="ascii").splitlines()[0].strip()
-        pid = int(pid_text)
-    except (OSError, IndexError, ValueError):
-        return False
-    if pid <= 0:
-        return False
-    try:
-        os.kill(pid, 0)
-    except ProcessLookupError:
-        return True
-    except PermissionError:
-        return False
-    return False
-
-
 @contextmanager
 def _catalog_lock(destination: Path):
-    lock_path = destination.with_suffix(destination.suffix + ".lock")
+    """Hold a kernel-backed exclusive lock until the writer closes its handle.
+
+    Never unlink a lock file: on POSIX that could give another process a
+    different inode to lock. The OS releases the lock on process termination.
+    The v2 suffix avoids treating old PID-file contents as lock ownership.
+    """
+    lock_path = destination.with_suffix(destination.suffix + ".lock.v2")
     lock_path.parent.mkdir(parents=True, exist_ok=True)
     deadline = time.monotonic() + LOCK_WAIT_SECONDS
-    descriptor: int | None = None
-    while descriptor is None:
-        try:
-            descriptor = os.open(lock_path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
-            os.write(descriptor, f"{os.getpid()}\n".encode())
-        except FileExistsError:
-            if _lock_owner_is_dead(lock_path):
-                with suppress(FileNotFoundError):
-                    lock_path.unlink()
-                continue
+    with lock_path.open("a+b") as stream:
+        while True:
             try:
-                age_seconds = time.time() - lock_path.stat().st_mtime
-            except FileNotFoundError:
-                continue
-            if age_seconds > LOCK_STALE_SECONDS:
-                with suppress(FileNotFoundError):
-                    lock_path.unlink()
-                continue
-            if time.monotonic() >= deadline:
-                raise CatalogFetchError(
-                    f"Timed out waiting for catalog lock: {lock_path}"
-                ) from None
-            time.sleep(0.25)
-    try:
+                if os.name == "nt":
+                    import msvcrt
+
+                    stream.seek(0)
+                    # Windows permits locking a byte beyond the end of file.
+                    msvcrt.locking(stream.fileno(), msvcrt.LK_NBLCK, 1)
+                else:
+                    import fcntl
+
+                    fcntl.flock(stream.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except OSError as error:
+                if error.errno not in {errno.EACCES, errno.EAGAIN, errno.EDEADLK}:
+                    raise
+                if time.monotonic() >= deadline:
+                    raise CatalogFetchError(
+                        f"Timed out waiting for catalog lock: {lock_path}"
+                    ) from error
+                time.sleep(min(0.25, max(0.0, deadline - time.monotonic())))
         yield
-    finally:
-        os.close(descriptor)
-        with suppress(FileNotFoundError):
-            lock_path.unlink()
 
 
 def synchronize_current_catalog(
