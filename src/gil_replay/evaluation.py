@@ -258,7 +258,8 @@ def evaluate_dataset(
 
         expected = fixture.get("expected", {})
         final_state = bundle.get("final_state", {})
-        if int(expected.get("round_count", -1)) != int(final_state.get("round", -2)):
+        actual_round = final_state.get("round")
+        if actual_round is None or int(expected.get("round_count", -1)) != int(actual_round):
             state_errors.append(f"{fixture_id}: round count mismatch")
         expected_battle = expected.get("final_battle")
         if expected_battle and not _payload_contains(

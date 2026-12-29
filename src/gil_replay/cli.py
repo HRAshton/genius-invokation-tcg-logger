@@ -111,6 +111,7 @@ def auto_log_video(args: argparse.Namespace) -> int:
         match_id=args.match_id,
         fps=args.analysis_fps,
         catalog=catalog,
+        schema_version=args.replay_version,
     )
     verification = verify_bundle(bundle)
     if not verification["valid"]:
@@ -149,6 +150,7 @@ def benchmark_command(args: argparse.Namespace) -> int:
         report = run_benchmark(
             Path(args.annotations), Path(args.sources), Path(args.catalog), Path(args.out),
             fps=args.analysis_fps, policy_path=Path(args.policy) if args.policy else None,
+            schema_version=args.replay_version,
         )
     except (OSError, ValueError, RuntimeError) as error:
         print(str(error), file=sys.stderr)
@@ -164,6 +166,7 @@ def runtime_benchmark_command(args: argparse.Namespace) -> int:
             expected_sha256=args.source_sha256, expected_matches=args.expected_matches,
             fps=args.analysis_fps, repeats=args.repeats, proof=args.proof,
             policy_path=Path(args.policy) if args.policy else None,
+            schema_version=args.replay_version,
         )
     except (OSError, ValueError, RuntimeError) as error:
         print(str(error), file=sys.stderr)
@@ -219,6 +222,7 @@ def stream_log(args: argparse.Namespace) -> int:
         fps=args.analysis_fps,
         realtime=args.realtime,
         inactivity_timeout=args.inactivity_timeout,
+        schema_version=args.replay_version,
         catalog=catalog,
         proof_reports=not args.no_proof_report,
         boundary_config=BoundaryConfig(
@@ -458,6 +462,8 @@ def build_parser() -> argparse.ArgumentParser:
         "--match-id", help="Shared match ID; use the same value for both perspectives"
     )
     auto_parser.add_argument("--analysis-fps", type=float, default=4.0)
+    auto_parser.add_argument("--replay-version", type=int, choices=(3, 4), default=3,
+                                help="Select replay contract; v4 is opt-in during migration")
     auto_parser.add_argument(
         "--catalog", help="Optional validated *.catalog.json pinned into the log"
     )
@@ -474,6 +480,8 @@ def build_parser() -> argparse.ArgumentParser:
     stream_parser.add_argument("--observer-id", default="player")
     stream_parser.add_argument("--opponent-id", default="opponent")
     stream_parser.add_argument("--analysis-fps", type=float, default=4.0)
+    stream_parser.add_argument("--replay-version", type=int, choices=(3, 4), default=3,
+                                help="Select replay contract; v4 is opt-in during migration")
     stream_parser.add_argument(
         "--catalog", help="Optional validated *.catalog.json pinned into every match log"
     )
@@ -525,6 +533,8 @@ def build_parser() -> argparse.ArgumentParser:
     benchmark_parser.add_argument("--catalog", required=True, help="Explicit pinned catalog manifest")
     benchmark_parser.add_argument("--out", required=True, help="New benchmark output directory")
     benchmark_parser.add_argument("--analysis-fps", type=float, default=4.0)
+    benchmark_parser.add_argument("--replay-version", type=int, choices=(3, 4), default=3,
+                                help="Select replay contract; v4 is opt-in during migration")
     benchmark_parser.add_argument("--policy", help="Versioned metric acceptance policy JSON")
     benchmark_parser.set_defaults(handler=benchmark_command)
 
@@ -537,6 +547,8 @@ def build_parser() -> argparse.ArgumentParser:
     runtime_parser.add_argument("--catalog", required=True)
     runtime_parser.add_argument("--out", required=True, help="New output directory")
     runtime_parser.add_argument("--analysis-fps", type=float, default=4.0)
+    runtime_parser.add_argument("--replay-version", type=int, choices=(3, 4), default=3,
+                                help="Select replay contract; v4 is opt-in during migration")
     runtime_parser.add_argument("--repeats", type=int, default=3)
     runtime_parser.add_argument("--proof", action="store_true", help="Include proof generation")
     runtime_parser.add_argument("--policy", help="Versioned runtime acceptance policy")

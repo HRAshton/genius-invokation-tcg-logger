@@ -90,8 +90,11 @@ def run_stream_logger(
     catalog: CardCatalog | None = None,
     proof_reports: bool = True,
     match_id: str | None = None,
+    schema_version: int = 3,
 ) -> dict[str, Any]:
     started_at = time.perf_counter()
+    if schema_version not in {3, 4}:
+        raise ValueError("Recording supports replay schema 3 or 4")
     if match_id is not None and not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,119}", match_id):
         raise ValueError(
             "match_id must be 1-120 filesystem-safe ASCII characters "
@@ -152,10 +155,9 @@ def run_stream_logger(
             last_at_ms = at_ms
             last_frame = frame
             if recorder is not None:
-                analyzer.expected_hand_count = max(
-                    0,
-                    int(recorder.writer.state["players"][observer_id]["hand_count"]),
-                )
+                count = recorder.writer.state["players"][observer_id]["hand_count"]
+                # Geometry detection must never turn an unknown count into zero.
+                analyzer.expected_hand_count = count
             analysis = analyzer.analyze(at_ms, frame)
             if recorder is not None:
                 recorder.record_analyzed_frame(at_ms, frame)
@@ -202,6 +204,7 @@ def run_stream_logger(
                         catalog=catalog,
                         battle_counter_available=analyzer.battle_detector.available,
                         proof_report=proof_reports,
+                        schema_version=schema_version,
                     )
                     recorder.record_analyzed_frame(at_ms, frame)
                     recorder.record_proof_frame(boundary.at_ms, frame)
@@ -248,6 +251,7 @@ def run_stream_logger(
     summary = {
         "session_id": session_id,
         "termination": termination,
+        "replay_schema_version": schema_version,
         "source": _safe_source_label(source),
         "analysis_fps": fps,
         "analyzed_frame_count": analyzed_frame_count,
