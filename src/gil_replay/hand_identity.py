@@ -230,8 +230,8 @@ def resolve_new_action_identities(
 ) -> list[dict[str, Any]]:
     """Confirm newly visible cards based on evidence strength and sample count.
 
-    With 2+ samples: allow identification at standard confidence thresholds.
-    With 1 sample: only identify if confidence is very high (0.85+) and margin is strong (0.02+).
+    Multi-sample consensus also requires agreement across views and time.
+    Single-sample observations use the existing confidence, margin and collision checks.
     """
     result = [dict(card) for card in cards]
     unresolved = [card for card in result if not card.get("match", {}).get("entity_id")]

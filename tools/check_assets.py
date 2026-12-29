@@ -71,6 +71,12 @@ def main() -> int:
     inventory = json.loads(INVENTORY.read_text(encoding="utf-8"))
     tracked = tracked_assets(ROOT)
     errors = validate(inventory, tracked, require_approved=args.require_approved)
+    if args.require_approved:
+        # The index alone cannot establish the identity of modified local files.
+        changed = subprocess.run(["git", "diff", "--quiet", "HEAD", "--",
+                                  "ASSET_PROVENANCE.json", *sorted(tracked)], cwd=ROOT)
+        if changed.returncode != 0:
+            errors.append("Commit and review local asset/inventory changes before publication")
     for error in errors:
         print(error)
     if not errors:

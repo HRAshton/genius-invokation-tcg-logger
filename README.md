@@ -290,6 +290,16 @@ worker logs private; they may include local filenames. Run on the target
 hardware with a long recording to measure sustained performance. This
 offline runner is not a live-capture latency test.
 
+The distribution CI job installs FFmpeg and runs a real-decoder smoke test
+on generated non-game video, including repeated subprocess runs. This checks
+execution and measurement plumbing, not gameplay accuracy or sustained
+performance. For empirical validation, independently annotate recordings
+covering ordinary matches, mid-match starts, closely spaced card plays,
+ambiguous effects, and multi-match sessions. Run recognition and runtime
+benchmarks against those pinned inputs on the target hardware, with and
+without proofs, and retain the reports locally. Do not infer acceptance
+thresholds from the synthetic smoke test.
+
 ## Portable replay and proof contracts
 
 Replay v4 and proof v2 are the only supported replay and proof contracts.
