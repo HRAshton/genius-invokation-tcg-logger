@@ -10,6 +10,7 @@ from urllib.request import urlopen
 
 from PIL import Image
 
+from .atomic_files import atomic_write_bytes
 from .auto import build_auto_bundle
 from .catalog import (
     DEFAULT_CATALOG_CACHE_DIR,
@@ -77,8 +78,9 @@ def _read_json(path: str) -> dict:
 
 def _write_json(path: str, value: dict) -> Path:
     destination = Path(path).resolve()
-    destination.parent.mkdir(parents=True, exist_ok=True)
-    destination.write_text(json.dumps(value, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    atomic_write_bytes(
+        destination, (json.dumps(value, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
+    )
     return destination
 
 

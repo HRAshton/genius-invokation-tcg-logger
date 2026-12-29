@@ -22,6 +22,7 @@ import numpy as np
 from scipy.optimize import linear_sum_assignment
 
 from .action_banners import BannerEpisodes, observe_action_banner
+from .atomic_files import atomic_write_bytes
 from .battle import BattleCounterDetector
 from .catalog import CardCatalog
 from .ledger import LedgerWriter, verify_bundle
@@ -2619,8 +2620,8 @@ class MatchRecorder:
                 "Generated stream log failed verification: " + "; ".join(verification["errors"])
             )
         destination = self.output_directory / f"{self.match_id}.gil.json"
-        destination.write_text(
-            json.dumps(bundle, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+        atomic_write_bytes(
+            destination, (json.dumps(bundle, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
         )
         self._journal(
             "match_saved",
@@ -2832,8 +2833,8 @@ def run_stream_logger(
         "proof_reports": [str(path / "report.html") for path in proof_paths],
     }
     summary_path = output_directory / f"{session_id}.summary.json"
-    summary_path.write_text(
-        json.dumps(summary, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
+    atomic_write_bytes(
+        summary_path, (json.dumps(summary, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
     )
     summary["summary"] = str(summary_path)
     return summary
