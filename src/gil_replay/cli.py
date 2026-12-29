@@ -12,6 +12,7 @@ from PIL import Image
 
 from .atomic_files import atomic_write_bytes
 from .auto import build_auto_bundle
+from .benchmark import run_benchmark
 from .catalog import (
     DEFAULT_CATALOG_CACHE_DIR,
     CardCatalog,
@@ -133,6 +134,19 @@ def evaluate_logs(args: argparse.Namespace) -> int:
     )
     print(json.dumps(result, indent=2, ensure_ascii=False, sort_keys=True))
     return 0 if result["valid"] else 1
+
+
+def benchmark_command(args: argparse.Namespace) -> int:
+    try:
+        report = run_benchmark(
+            Path(args.annotations), Path(args.sources), Path(args.catalog), Path(args.out),
+            fps=args.analysis_fps, policy_path=Path(args.policy) if args.policy else None,
+        )
+    except (OSError, ValueError, RuntimeError) as error:
+        print(str(error), file=sys.stderr)
+        return 1
+    print(json.dumps(report, indent=2, ensure_ascii=False, sort_keys=True))
+    return 0 if report["passed"] else 1
 
 
 def proof_report(args: argparse.Namespace) -> int:
@@ -475,6 +489,17 @@ def build_parser() -> argparse.ArgumentParser:
         "--sources", help="Optional source root; verifies every pinned recording SHA-256"
     )
     evaluate_parser.set_defaults(handler=evaluate_logs)
+
+    benchmark_parser = subparsers.add_parser(
+        "benchmark", help="Run pinned annotated recordings through the recognition pipeline"
+    )
+    benchmark_parser.add_argument("annotations", help="Versioned annotation JSON")
+    benchmark_parser.add_argument("--sources", required=True, help="Recording root")
+    benchmark_parser.add_argument("--catalog", required=True, help="Explicit pinned catalog manifest")
+    benchmark_parser.add_argument("--out", required=True, help="New benchmark output directory")
+    benchmark_parser.add_argument("--analysis-fps", type=float, default=4.0)
+    benchmark_parser.add_argument("--policy", help="Versioned metric acceptance policy JSON")
+    benchmark_parser.set_defaults(handler=benchmark_command)
 
     proof_parser = subparsers.add_parser(
         "proof-report", help="Build a portable HTML report with key evidence frames"

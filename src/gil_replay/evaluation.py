@@ -73,8 +73,8 @@ def _identity(event: dict[str, Any]) -> str | list[str | None] | None:
         return str(value) if value else None
     if kind == "hand_snapshot":
         return [
-            str(card.get("match", {}).get("name_en"))
-            if isinstance(card, dict) and card.get("match", {}).get("name_en")
+            str((card.get("match") or {}).get("name_en"))
+            if isinstance(card, dict) and (card.get("match") or {}).get("name_en")
             else None
             for card in payload.get("cards", [])
         ]
@@ -201,6 +201,7 @@ def evaluate_dataset(
     source_root = source_root.resolve() if source_root is not None else None
     integrity_errors: list[str] = []
     semantic_errors: list[str] = []
+    state_errors: list[str] = []
     warnings: list[str] = []
     overall = _blank_metrics()
     by_detector: dict[str, dict[str, int]] = defaultdict(_blank_metrics)
@@ -258,12 +259,12 @@ def evaluate_dataset(
         expected = fixture.get("expected", {})
         final_state = bundle.get("final_state", {})
         if int(expected.get("round_count", -1)) != int(final_state.get("round", -2)):
-            semantic_errors.append(f"{fixture_id}: round count mismatch")
+            state_errors.append(f"{fixture_id}: round count mismatch")
         expected_battle = expected.get("final_battle")
         if expected_battle and not _payload_contains(
             final_state.get("battle", {}), expected_battle
         ):
-            semantic_errors.append(f"{fixture_id}: final battle mismatch")
+            state_errors.append(f"{fixture_id}: final battle mismatch")
 
         expected_events = expected.get("events", [])
         if not isinstance(expected_events, list):
@@ -333,6 +334,7 @@ def evaluate_dataset(
         by_video[fixture_id] = fixture_metrics
         _add_metrics(overall, fixture_metrics)
 
+    semantic_errors = state_errors + semantic_errors
     return {
         "valid": not integrity_errors and not semantic_errors,
         "integrity_valid": not integrity_errors,
@@ -340,6 +342,7 @@ def evaluate_dataset(
         "dataset_id": str(annotations.get("dataset_id", "")),
         "integrity_errors": integrity_errors,
         "semantic_errors": semantic_errors,
+        "state_errors": state_errors,
         "warnings": warnings,
         "metrics": {
             "overall": _finish_metrics(overall),

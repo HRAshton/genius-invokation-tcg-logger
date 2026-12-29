@@ -181,6 +181,58 @@ links do not prove that the recording originally produced the log. Inspect
 the evidence itself before drawing conclusions. Fixed frame masks are not a
 guarantee of anonymity; inspect screenshots before sharing.
 
+## Recognition benchmark
+
+Keep recordings, annotations, policies and generated output outside the
+repository unless separately reviewed for redistribution. Each fixture in a
+version 1 annotation dataset represents exactly one recorded match:
+
+```json
+{
+  "schema_version": 1,
+  "dataset_id": "local-validation",
+  "fixtures": [{
+    "id": "recording-01",
+    "source": {"file": "recording-01.mkv", "sha256": "<actual SHA-256>"},
+    "expected": {
+      "round_count": 1,
+      "scored_kinds": ["round_started", "card_played"],
+      "events": [{"kind": "round_started", "at_ms": 10000,
+                  "tolerance_ms": 750, "payload": {"round": 1}}]
+    }
+  }]
+}
+```
+
+Replace the example values with independently reviewed annotations. Declare
+only event kinds exhaustively labeled throughout the fixture; including a
+kind with no expected events measures false positives. Unlisted kinds are
+not scored. Optional event fields are `actor`, a payload subset and
+`identity` (an English name or a hand-slot list; null means unscored).
+Optional `final_battle` checks a subset of final battle state.
+
+```bash
+gil-logger benchmark /path/to/annotations.json \
+  --sources /path/to/videos --catalog /path/to/snapshot.catalog.json \
+  --out artifacts/benchmark-run --policy /path/to/acceptance.json
+```
+
+The command requires a new output directory, checks pinned recording hashes,
+runs the same recognition pipeline as auto-log, verifies each log, and writes
+`report.json`, normalized annotations and the generated bundles. The report
+contains input hashes, runtime configuration, precision, recall, exact-name
+accuracy and unresolved rate by detector and fixture. It does not establish
+recognition accuracy without real independently annotated recordings.
+
+An optional policy has `schema_version: 1` and a `targets` object keyed by
+`overall` or detector name (e.g. `battle`, `roster`, `hand`, `played_card`).
+Each target can set `min_precision`, `min_recall`, `min_exact_name_accuracy`,
+`max_unresolved_rate`, `min_expected_events` or `min_identity_expected`.
+Use positive sample minima and agreed thresholds; an absent detector or
+undefined required metric fails. Integrity and final-state checks always
+gate acceptance. Without a policy, all annotated expectations must match.
+The command exits nonzero on a failed gate.
+
 ## Tests
 
 ```bash
