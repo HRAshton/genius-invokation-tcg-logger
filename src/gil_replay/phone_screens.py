@@ -1,6 +1,7 @@
 """Phone screen and reference observations. Positive matches require calibrated regions."""
 import json
 from functools import lru_cache
+from typing import Any
 
 import numpy as np
 
@@ -184,7 +185,7 @@ def preview_portraits(frame,faces,centers=(305,386,467), *, allow_catalog_duplic
         return [dict(id=None,reason="references_unknown") for _ in centers]
     from .live_screens import repeated_portrait_slots
     repeated = repeated_portrait_slots([frame[126:202, x-25:x+25] for x in centers])
-    rows=[]
+    rows: list[dict[str, Any]] = []
     for index, x in enumerate(centers):
         if index in repeated and not allow_catalog_duplicates:
             rows.append(dict(id=None, reason="repeated_portrait_unverified"))

@@ -57,7 +57,7 @@ def action_roster(frame, character_faces):
         return None
     matches=[_rank(frame,x,197 if i==slot else 214,character_faces)
              for i,x in enumerate((277,355,434))]
-    ids=[]
+    ids: list[int | None] = []
     for i,(match,x) in enumerate(zip(matches,(307,386,465), strict=False)):
         if defeated(frame,x) is True and i!=slot:
             ids.append(None)
@@ -86,10 +86,17 @@ def selection_detail(frame):
                for (x,y,w,h),ref in _selection_detail_anchors())
 
 
+def _read_rgb(path: Path) -> np.ndarray:
+    image = cv2.imread(str(path))
+    if image is None:
+        raise ValueError(f"Missing reference image: {path}")
+    return cv2.cvtColor(image, cv2.COLOR_BGR2RGB)
+
+
 @lru_cache(maxsize=1)
 def _make_active_anchors():
     root=Path(__file__).parent/'assets'/'widgets'
-    return [(box,cv2.cvtColor(cv2.imread(str(root/name)),cv2.COLOR_BGR2RGB))
+    return [(box,_read_rgb(root / name))
             for box,name in (((604,283,138,43),'selection-make-active.png'),
                              ((155,40,6,209),'selection-panel-edge.png'))]
 
@@ -143,8 +150,7 @@ def npc_references():
              "thunderaxe_mitachurl": "Thunderaxe Mitachurl",
              "electro_abyss_mage": "Electro Abyss Mage",
              "winged_dendroshroom": "Winged Dendroshroom"}
-    return {key: (name, cv2.cvtColor(cv2.imread(str(root / f"preview-{key}.png")),
-                                     cv2.COLOR_BGR2RGB)) for key, name in names.items()}
+    return {key: (name, _read_rgb(root / f"preview-{key}.png")) for key, name in names.items()}
 
 
 def _rank(frame, x, y, references, max_distance=40, min_margin=10):

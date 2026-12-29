@@ -5,6 +5,7 @@ explicit catalog. Coordinates are observations and never instructions to tap.
 """
 import json
 from functools import lru_cache
+from typing import Any
 
 import numpy as np
 
@@ -94,7 +95,7 @@ def surrender_screen(frame):
     hits=[]
     for name,refs in _surrender_anchors().items():
         for (x,y,w,h),ref in refs:
-            _tile=frame[y:y+h,x:x+w]
+            tile=frame[y:y+h,x:x+w]
             if correlation(tile,ref)<.93 or np.abs(tile.astype(np.int16)-ref.astype(np.int16)).mean()>15:
                 break
         else:
@@ -193,7 +194,7 @@ def observe(frame, *, sections=None, profile="planning", catalog=None, faces=Non
     fields=set(profiles[profile] if sections is None else sections)
     if fields-set(profiles["full"]):
         raise ValueError("unknown section")
-    result=dict(schema="gil.encounter.v1")
+    result: dict[str, Any] = dict(schema="gil.encounter.v1")
     screen=classify(frame)
     name=screen.get("screen")
     if "screen" in fields:
@@ -210,8 +211,6 @@ def observe(frame, *, sections=None, profile="planning", catalog=None, faces=Non
         labels=["Play Genius Invokation TCG","Choose a deck first","Finish the errands first"]
         for i,control in enumerate(result["controls"]):
             # Labels belong to this exact recorded option image only.
-            (x,y,w,h),ref=anchors()["dialogue_options"][i+1]
-            tile=frame[y:y+h,x:x+w]
             if np.array_equal(frame[[174,205,237][i]-7:[174,205,237][i]+7,494:690],
                               _option_text()[i]):
                 control["label"]=labels[i]

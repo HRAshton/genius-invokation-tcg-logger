@@ -1,4 +1,6 @@
 """Read-only observations and conservative before/after evidence for MCP consumers."""
+from typing import Any
+
 from . import phone_screens as s
 from . import phone_widgets as w
 from .live_table import observe_active_slot, observe_phone_dice
@@ -28,7 +30,7 @@ def observe_field(frame, *, centers=(307,386,465), roster=(), hp_x=(280,358,437)
             unknown["object_identity"]="inspection_required"
     if not zones and (bound or w.turn_indicator(frame)):
         from .phone_objects import attach, observe_objects
-        detail = dict(unknown=unknown)
+        detail: dict[str, Any] = dict(unknown=unknown)
         attach(dict(unresolved=[], field_observation=detail), observe_objects(frame))
         objects, requests = detail['field_objects'], detail['inspection_requests']
     if not bound:

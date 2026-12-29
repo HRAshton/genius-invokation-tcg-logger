@@ -4,6 +4,7 @@ Geometry, empty references and identity references are supplied by the host.
 No layout or object identity is assumed for an uncalibrated zone.
 """
 from dataclasses import dataclass
+from typing import Any
 
 import numpy as np
 
@@ -51,7 +52,7 @@ def inspect_object(frame, *, panel_verified, box, catalog, faces, allowed=None,
     Usage templates map integer counts to RGB crops at the supplied usage box.
     """
     from .card_vision import match_face
-    result=dict(id=None,uses=None,unknown={})
+    result: dict[str, Any] = dict(id=None,uses=None,unknown={})
     if not valid(frame) or not panel_verified:
         result["unknown"]["panel"]="unverified"
         return result

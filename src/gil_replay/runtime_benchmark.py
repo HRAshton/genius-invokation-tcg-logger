@@ -153,13 +153,13 @@ def run_runtime_benchmark(
     visual_index = catalog.visual_index_path
     index_hash = _sha256(visual_index) if visual_index is not None else None
     output.mkdir(parents=True, exist_ok=False)
-    runs = []
-    failures = []
+    runs: list[dict[str, Any]] = []
+    failures: list[str] = []
     for number in range(1, repeats + 1):
         directory = output / f"run-{number:03d}"
         directory.mkdir()
         metrics: dict[str, Any] = {}
-        errors = []
+        errors: list[str] = []
         try:
             summary = _run_worker(source, catalog_path, directory, fps, proof, schema_version)
             metrics, errors = _measure(summary, directory, expected_matches, proof)

@@ -3,6 +3,8 @@
 Artwork ownership and catalog provenance remain with the reference provider.
 No game input or project-specific imports are used here.
 """
+from typing import Any
+
 import cv2
 import numpy as np
 
@@ -38,7 +40,7 @@ def face_matcher(catalog, faces):
     Only immutable reference geometry is reused, never a frame or match result.
     Create a new matcher for each scan; do not retain it across catalog changes.
     """
-    resized = {}
+    resized: dict[tuple[int, int, Any], np.ndarray] = {}
 
     def match(frame, box, visible=None, allowed=None, min_margin=.025):
         return _match_face(frame, box, catalog, faces, visible, allowed, min_margin, resized)
@@ -61,7 +63,7 @@ def editor_face_matcher(catalog, faces, *, strip=False):
 
     References are immutable. Ambiguous shared art and weak matches stay unknown.
     """
-    by_art = {}
+    by_art: dict[Any, list[Any]] = {}
     for row in catalog.values():
         by_art.setdefault(row['art'], []).append(row['id'])
     size = (44, 76) if strip else (69, 118)
@@ -110,7 +112,7 @@ def _match_face(frame, box, catalog, faces, visible, allowed, min_margin, resize
         return None
     sample = frame[t:b, left:r]
     dx, dy = left - x, t - y
-    by_art = {}
+    by_art: dict[Any, list[Any]] = {}
     for row in catalog.values():
         if allowed is None or row['id'] in allowed:
             by_art.setdefault(row['art'], []).append(row['id'])
@@ -150,7 +152,7 @@ def expanded_boxes(frame, catalog=None, faces=None, *, matcher=None):
                   for j in range(1,small[0]+1)] if len(small)==1 else [])
     band = frame[280:350].astype(np.float32).min(2).mean(0)
     edge = band - (np.roll(band, 3) + np.roll(band, -3)) / 2
-    peaks = []
+    peaks: list[int] = []
     for x in range(190, 691):
         if edge[x] < 27 or edge[x] < max(edge[x-3:x+4]):
             continue

@@ -6,6 +6,7 @@ conservative and requires confirmation on other opponents and resolutions.
 import base64
 from functools import lru_cache
 from pathlib import Path
+from typing import Any
 
 import cv2
 import numpy as np
@@ -68,8 +69,12 @@ def templates():
     for label in (2, 3, 6, 11, 12):
         path = Path(__file__).parent / "assets" / "phone" / f"enemy{label}.png"
         if path.is_file():
-            extra.append((label, cv2.imread(str(path), cv2.IMREAD_GRAYSCALE)))
-    extra.append((11, cv2.imread(str(Path(__file__).parent / 'assets' / 'phone' / 'albedo-hp11.png'),0)))
+            tile = cv2.imread(str(path), cv2.IMREAD_GRAYSCALE)
+            if tile is not None:
+                extra.append((label, tile))
+    tile = cv2.imread(str(Path(__file__).parent / 'assets' / 'phone' / 'albedo-hp11.png'), 0)
+    if tile is not None:
+        extra.append((11, tile))
     # Enemy badge crops from an independently observed high-HP NPC encounter.
     root=Path(__file__).resolve().parent / 'assets' / 'phone'
     for label,name in ((20,'enemy20-kenki'),(19,'enemy19-active'),(17,'enemy17-standby'),
@@ -110,7 +115,7 @@ def slot(gray, x):
     digits, _, _ = templates()
     choices = []
     for y in (50, 66):
-        by_label = {}
+        by_label: dict[int, float] = {}
         for n, t in digits:
             by_label[n] = max(by_label.get(n, 0), score(gray, x, y, t))
         ranked = sorted(((v, n) for n, v in by_label.items()), reverse=True)
@@ -130,7 +135,10 @@ def slot(gray, x):
 @lru_cache(maxsize=1)
 def knockout_icon():
     path = Path(__file__).parent / "assets" / "phone" / "enemy-ko.png"
-    return cv2.cvtColor(cv2.imread(str(path)), cv2.COLOR_BGR2RGB)
+    image = cv2.imread(str(path))
+    if image is None:
+        raise ValueError(f"Missing reference image: {path}")
+    return cv2.cvtColor(image, cv2.COLOR_BGR2RGB)
 
 
 def knockout(frame, x):
@@ -144,13 +152,19 @@ def knockout(frame, x):
 @lru_cache(maxsize=1)
 def oceanid_reference():
     path = Path(__file__).parent / 'assets' / 'phone' / 'oceanid-board.png'
-    return cv2.cvtColor(cv2.imread(str(path)), cv2.COLOR_BGR2RGB)
+    image = cv2.imread(str(path))
+    if image is None:
+        raise ValueError(f"Missing reference image: {path}")
+    return cv2.cvtColor(image, cv2.COLOR_BGR2RGB)
 
 
 @lru_cache(maxsize=1)
 def oceanid_badge_reference():
     path = Path(__file__).parent / 'assets' / 'phone' / 'oceanid-board-40.png'
-    return cv2.imread(str(path), cv2.IMREAD_GRAYSCALE)[57:74,348:369]
+    image = cv2.imread(str(path), cv2.IMREAD_GRAYSCALE)
+    if image is None:
+        raise ValueError(f"Missing reference image: {path}")
+    return image[57:74,348:369]
 
 
 def badge_glyph(tile, side):
@@ -165,7 +179,7 @@ def oceanid_glyphs():
     ref = cv2.cvtColor(oceanid_reference(), cv2.COLOR_RGB2GRAY)[57:74,348:369]
     refs = [(45,ref),(40,oceanid_badge_reference())]
     refs += [(n,t) for n,t in templates()[0] if t.shape == (17,21)]
-    digits = {}
+    digits: dict[int, list[np.ndarray]] = {}
     for n,t in refs:
         for side,digit in enumerate(divmod(n,10)):
             digits.setdefault(digit, []).append(badge_glyph(t,side))
@@ -188,7 +202,7 @@ def oceanid_hp(gray):
         value = 10*tens[0]+units[0]
         if value <= 45:
             return value
-    single = {}
+    single: dict[int, float] = {}
     for n,t in templates()[0]:
         if 1 <= n <= 9:
             single[n] = max(single.get(n,0),score(gray,358,66,t,margin=2))
@@ -286,7 +300,7 @@ def single_badge_hp(gray):
 
 def observe(frame):
     """Return foe HP, target index, count and barriers; unknown values are None."""
-    unknown = dict(foe=[], enemy_target=None, count=None, barriers=[])
+    unknown: dict[str, Any] = dict(foe=[], enemy_target=None, count=None, barriers=[])
     if not isinstance(frame, np.ndarray) or frame.shape != (360, 772, 3) or frame.dtype != np.uint8:
         return unknown
     special = oceanid_observation(frame)
@@ -348,7 +362,7 @@ def observe(frame):
     slots = layouts[0][1]
     targets = [i for i, s in enumerate(slots) if s["target"] is True]
     target = targets[0] if len(targets) == 1 and all(s["target"] is not None for s in slots) else None
-    result=dict(foe=[s["hp"] for s in slots], enemy_target=target,
+    result: dict[str, Any] = dict(foe=[s["hp"] for s in slots], enemy_target=target,
                 count=len(slots), barriers=[s["barrier"] for s in slots])
     if len(slots)==1 and target==0:
         if not single_card_geometry(gray) or not active_badge_visible(gray):
