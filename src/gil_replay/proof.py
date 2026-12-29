@@ -598,53 +598,91 @@ def verify_proof_package(output: Path, video_path: Path | None = None) -> dict[s
     output = output.resolve()
     errors: list[str] = []
     warnings: list[str] = []
+
+    def invalid(message: str) -> dict[str, Any]:
+        return {"valid": False, "errors": errors + [message], "warnings": warnings}
+
     manifest_path = output / "manifest.json"
     if not manifest_path.is_file():
-        return {"valid": False, "errors": ["manifest.json is missing"]}
-    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-    expected_seal = sha256_value({key: value for key, value in manifest.items() if key != "seal"})
+        return invalid("manifest.json is missing")
+    try:
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        if not isinstance(manifest, dict):
+            return invalid("manifest must be an object")
+        expected_seal = sha256_value({key: value for key, value in manifest.items() if key != "seal"})
+    except (OSError, TypeError, ValueError, RecursionError) as error:
+        return invalid(f"manifest cannot be read or verified: {error}")
     if manifest.get("seal") != expected_seal:
         errors.append("manifest seal mismatch")
+    if manifest.get("format") != "gil-proof-package" or manifest.get("version") != 1:
+        errors.append("unsupported proof manifest format or version")
 
-    records = [manifest.get("log", {}), manifest.get("report", {}), *manifest.get("frames", [])]
-    for record in records:
+    log = manifest.get("log")
+    report = manifest.get("report")
+    frames = manifest.get("frames")
+    source = manifest.get("source")
+    if not isinstance(log, dict) or not isinstance(report, dict):
+        return invalid("log and report must be objects")
+    if not isinstance(frames, list):
+        return invalid("frames must be an array")
+    if not isinstance(source, dict):
+        return invalid("source must be an object")
+
+    seen_paths: set[Path] = set()
+    log_path: Path | None = None
+    for record in [log, report, *frames]:
         if not isinstance(record, dict):
             errors.append("invalid package file record")
             continue
-        relative = str(record.get("path", ""))
-        path = (output / relative).resolve()
-        if not relative or not path.is_relative_to(output):
-            errors.append(f"unsafe package path: {relative or '<empty path>'}")
+        relative = record.get("path")
+        if not isinstance(relative, str) or not relative:
+            errors.append("unsafe package path: <empty or invalid path>")
             continue
-        if not path.is_file():
-            errors.append(f"missing package file: {relative or '<empty path>'}")
-            continue
-        if file_sha256(path) != record.get("sha256"):
-            errors.append(f"file hash mismatch: {relative}")
+        try:
+            path = (output / relative).resolve()
+            if Path(relative).is_absolute() or not path.is_relative_to(output):
+                errors.append(f"unsafe package path: {relative}")
+                continue
+            if path in seen_paths or path == manifest_path.resolve():
+                errors.append(f"duplicate or reserved package path: {relative}")
+                continue
+            seen_paths.add(path)
+            if not path.is_file():
+                errors.append(f"missing package file: {relative}")
+                continue
+            if file_sha256(path) != record.get("sha256"):
+                errors.append(f"file hash mismatch: {relative}")
+                continue
+            if record is log:
+                log_path = path
+        except (OSError, ValueError, RuntimeError) as error:
+            errors.append(f"package file cannot be verified: {relative}: {error}")
 
-    log_path = (output / str(manifest.get("log", {}).get("path", "match.gil.json"))).resolve()
-    if log_path.is_relative_to(output) and log_path.is_file():
+    if log_path is not None:
         try:
             bundle = json.loads(log_path.read_text(encoding="utf-8"))
             result = verify_bundle(bundle)
             errors.extend(f"log: {value}" for value in result["errors"])
-            if bundle.get("seal") != manifest.get("log", {}).get("bundle_seal"):
+            if isinstance(bundle, dict) and bundle.get("seal") != log.get("bundle_seal"):
                 errors.append("log bundle seal does not match manifest")
-        except (json.JSONDecodeError, OSError, TypeError, ValueError) as error:
+        except (OSError, TypeError, ValueError, RecursionError) as error:
             errors.append(f"log cannot be verified: {error}")
 
     if video_path is not None:
-        video_path = video_path.resolve()
-        if not video_path.is_file():
-            errors.append(f"source video is missing: {video_path}")
-        else:
-            expected_source_hash = manifest.get("source", {}).get("sha256")
-            if expected_source_hash is None:
-                warnings.append(
-                    "complete source hash is unavailable; supplied video was not matched"
-                )
-            elif file_sha256(video_path) != expected_source_hash:
-                errors.append("source video hash mismatch")
+        try:
+            video_path = video_path.resolve()
+            if not video_path.is_file():
+                errors.append(f"source video is missing: {video_path}")
+            else:
+                expected_source_hash = source.get("sha256")
+                if expected_source_hash is None:
+                    warnings.append(
+                        "complete source hash is unavailable; supplied video was not matched"
+                    )
+                elif file_sha256(video_path) != expected_source_hash:
+                    errors.append("source video hash mismatch")
+        except (OSError, ValueError, RuntimeError) as error:
+            errors.append(f"source video cannot be verified: {error}")
 
     return {
         "valid": not errors,

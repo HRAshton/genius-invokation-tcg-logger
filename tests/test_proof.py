@@ -196,6 +196,61 @@ class ProofTests(unittest.TestCase):
             self.assertFalse(result["valid"])
             self.assertIn("unsafe package path: ../outside.gil.json", result["errors"])
 
+    def test_verifier_rejects_malformed_manifest_without_raising(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            output = Path(temporary_directory)
+            manifest_path = output / "manifest.json"
+            for raw in ("{", "[]", '{"frames": NaN}'):
+                with self.subTest(raw=raw):
+                    manifest_path.write_text(raw, encoding="utf-8")
+                    self.assertFalse(verify_proof_package(output)["valid"])
+
+            for field, value in (("log", []), ("report", None), ("frames", None),
+                                 ("source", [])):
+                with self.subTest(field=field):
+                    manifest = {
+                        "format": "gil-proof-package",
+                        "version": 1,
+                        "log": {},
+                        "report": {},
+                        "frames": [],
+                        "source": {},
+                    }
+                    manifest[field] = value
+                    manifest["seal"] = sha256_value(manifest)
+                    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+                    self.assertFalse(verify_proof_package(output)["valid"])
+
+    def test_verifier_rejects_absolute_and_duplicate_package_paths(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary_directory:
+            output = Path(temporary_directory).resolve()
+            log_path = output / "match.gil.json"
+            bundle = _bundle()
+            log_path.write_text(json.dumps(bundle), encoding="utf-8")
+            log = {
+                "path": log_path.name,
+                "sha256": file_sha256(log_path),
+                "bundle_seal": bundle["seal"],
+            }
+            for path in (str(log_path), log_path.name):
+                with self.subTest(path=path):
+                    manifest = {
+                        "format": "gil-proof-package",
+                        "version": 1,
+                        "log": log,
+                        "report": {"path": path, "sha256": log["sha256"]},
+                        "frames": [],
+                        "source": {},
+                    }
+                    manifest["seal"] = sha256_value(manifest)
+                    (output / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+                    result = verify_proof_package(output)
+                    self.assertFalse(result["valid"])
+                    self.assertTrue(any(
+                        "unsafe package path" in error or "duplicate" in error
+                        for error in result["errors"]
+                    ))
+
     def test_file_sha256(self) -> None:
         with tempfile.TemporaryDirectory() as temporary_directory:
             path = Path(temporary_directory) / "value.bin"
