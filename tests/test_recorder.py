@@ -1462,14 +1462,18 @@ class MatchContextTests(unittest.TestCase):
                 )
                 recorder.end(BoundaryEvent("match_ended", 1000, reason, 1000), victory=victory)
                 self.assertIsNone(recorder.writer.state["battle"]["total"])
-                self.assertFalse(recorder.writer.state["battle"]["active"])
                 self.assertFalse(any(
                     event["kind"] == "battle_counter_observed"
                     for event in recorder.writer.events
                 ))
-                ended = next(event for event in recorder.writer.events
-                             if event["kind"] == "battle_ended")
-                self.assertIsNone(ended["payload"]["total"])
+                ended = [event for event in recorder.writer.events
+                         if event["kind"] == "battle_ended"]
+                if reason == "source_ended":
+                    self.assertTrue(recorder.writer.state["battle"]["active"])
+                    self.assertEqual(ended, [])
+                else:
+                    self.assertFalse(recorder.writer.state["battle"]["active"])
+                    self.assertIsNone(ended[0]["payload"]["total"])
 
     def test_battle_can_advance_during_an_existing_round(self) -> None:
         with TemporaryDirectory(dir=Path(__file__).parent) as temporary:

@@ -26,7 +26,7 @@ class JournalRecoveryTests(unittest.TestCase):
                 "at_ms": 500, "confidence": 0.95, "label": "floral_brush",
                 "side": "left", "verified": True,
             })
-            path = recorder.end(BoundaryEvent("match_ended", 1000, "source_ended", 1000))
+            path = recorder.end(BoundaryEvent("match_ended", 1000, "result_screen", 1000))
             incomplete = self.recorder(root, 2)
             with incomplete.journal_path.open("ab") as stream:
                 stream.write(b'{"record":')
@@ -42,6 +42,20 @@ class JournalRecoveryTests(unittest.TestCase):
             self.assertEqual(main(["journal-recover", str(incomplete.journal_path),
                                    "--out", str(output)]), 0)
             self.assertEqual(json.loads(output.read_text(encoding="utf-8")), report)
+
+    def test_interrupted_recording_is_sealed_but_not_a_completed_match(self):
+        for reason in ("source_ended", "interrupted"):
+            with self.subTest(reason=reason), TemporaryDirectory() as temporary:
+                recorder = self.recorder(Path(temporary))
+                path = recorder.end(BoundaryEvent("match_ended", 1000, reason, 1000))
+                report = recover_journal(recorder.journal_path)["matches"][0]
+                self.assertFalse(report["complete"])
+                self.assertTrue(report["publication_recorded"])
+                self.assertEqual(report["bundle"], json.loads(path.read_text(encoding="utf-8")))
+                self.assertEqual(recorder.writer.state["phase"], "incomplete")
+                self.assertIsNone(recorder.writer.state["winner"])
+                self.assertEqual(recorder.writer.events[-1]["kind"], "recording_ended")
+                self.assertFalse(any(e["kind"] == "battle_ended" for e in recorder.writer.events))
 
     def test_corrupt_complete_record_is_rejected(self):
         with TemporaryDirectory() as temporary:

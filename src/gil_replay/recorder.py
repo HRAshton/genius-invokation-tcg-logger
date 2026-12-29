@@ -1161,7 +1161,7 @@ class MatchRecorder:
             stream.write(json.dumps(item, ensure_ascii=False, separators=(",", ":"), allow_nan=False) + "\n")
             stream.flush()
             if record in {"match_started", "match_saved"} or (
-                record == "event" and item["event"]["kind"] == "match_ended"
+                record == "event" and item["event"]["kind"] in {"match_ended", "recording_ended"}
             ):
                 os.fsync(stream.fileno())
 
@@ -1649,17 +1649,18 @@ class MatchRecorder:
         if self.closed:
             raise RuntimeError("Match recorder is already closed")
         self.flush_pending()
-        # A missing counter is not evidence of a single-battle match.
-        # Preserve the unknown total even when the recording ends.
-        self._append(
-            at_ms=boundary.at_ms,
-            kind="battle_ended",
-            payload={
-                "index": self.current_battle_index,
-                "total": self.current_battle_total,
-                "reason": "match_ended",
-            },
-        )
+        incomplete = boundary.reason in {"source_ended", "interrupted"}
+        if not incomplete:
+            # A missing counter is not evidence of a single-battle match.
+            self._append(
+                at_ms=boundary.at_ms,
+                kind="battle_ended",
+                payload={
+                    "index": self.current_battle_index,
+                    "total": self.current_battle_total,
+                    "reason": "match_ended",
+                },
+            )
         self.closed = True
         payload: dict[str, Any] = {
             "reason": boundary.reason,
@@ -1667,9 +1668,10 @@ class MatchRecorder:
             if boundary.reason == "tcg_field_absent"
             else None,
         }
-        if victory:
+        if victory and not incomplete:
             payload.update({"winner": self.observer_id, "result": "victory"})
-        self._append(at_ms=boundary.at_ms, kind="match_ended", payload=payload)
+        self._append(at_ms=boundary.at_ms,
+                     kind="recording_ended" if incomplete else "match_ended", payload=payload)
         bundle = self.writer.bundle()
         verification = verify_bundle(bundle)
         if not verification["valid"]:

@@ -126,7 +126,7 @@ def apply_event(state: dict[str, Any], event: dict[str, Any]) -> dict[str, Any]:
     payload = event.get("payload", {})
     actor = event.get("actor")
 
-    if state.get("phase") == "finished":
+    if state.get("phase") in {"finished", "incomplete"}:
         raise ReplayError("Event after match end")
     if kind == "match_started":
         return result
@@ -382,6 +382,8 @@ def apply_event(state: dict[str, Any], event: dict[str, Any]) -> dict[str, Any]:
     elif kind == "match_ended":
         result["winner"] = payload.get("winner")
         result["phase"] = "finished"
+    elif kind == "recording_ended":
+        result["phase"] = "incomplete"
     else:
         raise ReplayError(f"Unsupported event kind: {kind}")
 
