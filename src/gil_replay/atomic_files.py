@@ -1,12 +1,14 @@
 """Publish files with the destination directory's normal permissions."""
 import os
+from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
+from typing import BinaryIO
 from uuid import uuid4
 
 
 @contextmanager
-def atomic_output(path: Path, *, overwrite: bool = True):
+def atomic_output(path: Path, *, overwrite: bool = True) -> Iterator[BinaryIO]:
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary = path.with_name(f".{path.name}.{uuid4().hex}.tmp")
     try:

@@ -64,7 +64,7 @@ class StreamFrameAnalyzer:
         self.next_battle_check_ms = 0
         self.next_roster_check_ms = 0
         self.next_hand_check_ms = 0
-        self.expected_hand_count = 5
+        self.expected_hand_count: int | None = 5
         self._starting_hand_grace_until_ms = 0
         self._post_mulligan_candidate: tuple[str, ...] | None = None
         self._post_mulligan_candidate_count = 0

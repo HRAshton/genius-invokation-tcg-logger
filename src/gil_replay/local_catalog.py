@@ -95,7 +95,7 @@ def rgb_templates(kind):
 
 
 # Preserve the cache-clear hooks used by callers of the previous cached API.
-action_rows.cache_clear = _rows.cache_clear
-character_rows.cache_clear = _rows.cache_clear
-bgr_templates.cache_clear = _bgr_templates.cache_clear
-rgb_templates.cache_clear = _rgb_templates.cache_clear
+action_rows.cache_clear = _rows.cache_clear  # type: ignore[attr-defined]
+character_rows.cache_clear = _rows.cache_clear  # type: ignore[attr-defined]
+bgr_templates.cache_clear = _bgr_templates.cache_clear  # type: ignore[attr-defined]
+rgb_templates.cache_clear = _rgb_templates.cache_clear  # type: ignore[attr-defined]

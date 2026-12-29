@@ -3,7 +3,6 @@ import unittest
 from pathlib import Path
 
 import cv2
-
 from catalog_fixtures import require_snapshot_files
 
 from gil_replay.local_catalog import rgb_templates
@@ -14,8 +13,6 @@ FIXTURES = Path(__file__).parent / 'fixtures'
 
 def rgb(name):
     return cv2.cvtColor(cv2.imread(str(FIXTURES / name)), cv2.COLOR_BGR2RGB)
-
-
 
 
 class OpeningPreviewGlowTests(unittest.TestCase):
