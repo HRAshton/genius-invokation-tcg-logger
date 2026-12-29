@@ -1,0 +1,81 @@
+"""Validate built distributions and smoke-test a wheel outside the checkout."""
+from __future__ import annotations
+
+import argparse
+import os
+import subprocess
+import sys
+import tarfile
+import tempfile
+import venv
+from pathlib import Path
+from zipfile import ZipFile
+
+ROOT = Path(__file__).resolve().parents[1]
+ASSETS = ROOT / "src" / "gil_replay" / "assets"
+
+
+def check_members(names: set[str]) -> None:
+    forbidden = ("catalog/local-snapshot/", "artifacts/", "npm/node_modules/", "npm/.cache/")
+    for name in names:
+        if any(name.startswith(prefix) for prefix in forbidden):
+            raise ValueError(f"Private or generated data in distribution: {name}")
+
+
+def check_distribution(directory: Path) -> None:
+    wheels = sorted(directory.glob("*.whl"))
+    sdists = sorted(directory.glob("*.tar.gz"))
+    if len(wheels) != 1 or len(sdists) != 1:
+        raise ValueError("Expected exactly one wheel and one source distribution in dist")
+    assets = {
+        path.relative_to(ROOT / "src").as_posix()
+        for path in ASSETS.rglob("*")
+        if path.is_file() and path.suffix.lower() in {".png", ".npz", ".json"}
+    }
+    with ZipFile(wheels[0]) as archive:
+        names = set(archive.namelist())
+    check_members(names)
+    missing = assets - names
+    if missing:
+        raise ValueError(f"Runtime assets missing from wheel: {sorted(missing)}")
+    if not any(name.endswith(".dist-info/licenses/THIRD_PARTY_NOTICES.md") for name in names):
+        raise ValueError("Third-party notices missing from wheel")
+    with tarfile.open(sdists[0], "r:gz") as archive:
+        source_names = {
+            name.partition("/")[2] for name in archive.getnames() if "/" in name
+        }
+    check_members(source_names)
+    missing = {f"src/{asset}" for asset in assets} - source_names
+    if missing:
+        raise ValueError(f"Runtime assets missing from sdist: {sorted(missing)}")
+
+    with tempfile.TemporaryDirectory(prefix="gil-wheel-check-") as temporary:
+        root = Path(temporary)
+        env_dir = root / "venv"
+        venv.EnvBuilder(with_pip=True, system_site_packages=True).create(env_dir)
+        scripts = env_dir / ("Scripts" if os.name == "nt" else "bin")
+        python = scripts / ("python.exe" if os.name == "nt" else "python")
+        environment = os.environ.copy()
+        environment.pop("PYTHONPATH", None)
+        environment["GIL_CATALOG_OFFLINE"] = "1"
+        environment["GIL_LOCAL_CATALOG_DIR"] = str(root / "no-local-snapshot")
+
+        def run(*args: str | Path) -> None:
+            subprocess.run([str(arg) for arg in args], cwd=root, env=environment, check=True)
+
+        run(python, "-m", "pip", "install", "--no-index", "--no-deps",
+            "--force-reinstall", wheels[0].resolve())
+        run(python, "-I", "-c",
+            "import sys; from pathlib import Path; import gil_replay; "
+            "assert Path(gil_replay.__file__).resolve().is_relative_to(Path(sys.prefix).resolve())")
+        for command in ("gil-logger", "gil-replay"):
+            executable = scripts / (command + (".exe" if os.name == "nt" else ""))
+            run(executable, "--help")
+            run(executable, "catalog-check", ROOT / "catalog" / "example.catalog.json")
+    print(f"Validated {len(assets)} runtime assets and both installed entry points.")
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("directory", type=Path)
+    check_distribution(parser.parse_args().directory.resolve())

@@ -1,4 +1,9 @@
 include CHANGELOG.md
 include THIRD_PARTY_NOTICES.md
-recursive-include docs *.md
-recursive-include golden *.json *.md
+include catalog/example.catalog.json
+include catalog/catalog.schema.json
+prune catalog/local-snapshot
+prune artifacts
+prune npm/node_modules
+prune npm/.cache
+global-exclude *.py[cod] __pycache__

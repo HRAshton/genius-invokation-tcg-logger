@@ -49,7 +49,7 @@ for a logging run. The local snapshot and artwork are excluded from wheels.
 
 ## Requirements
 
-- Python 3.11+
+- Python 3.11, 3.12 or 3.13
 - `ffmpeg` and `ffprobe` on `PATH`
 - optional `tesseract` on `PATH` to supplement image-only `1/2` and `2/2`
   battle-counter recognition
@@ -137,7 +137,7 @@ cards, counters and dice visible if future detectors must read them.
 `inspect` creates a broad diagnostic report; `proof-report` creates a compact
 audit package from semantic evidence links; `verify` checks a finished log;
 `proof-verify` checks every package file and optionally the original video;
-`catalog-check` validates an external versioned card-data manifest. Use
+`catalog-check` validates an external versioned card-data manifest.
 `catalog-import` converts current-version English TCG data into a pinned local
 `*.catalog.json`. The recommended public metadata source is
 [`theBowja/genshin-db`](https://github.com/theBowja/genshin-db), which provides
@@ -152,7 +152,7 @@ gil-logger proof-report artifacts/match.gil.json \
   --video /path/to/game.mkv --out artifacts/match-proof
 gil-logger proof-verify artifacts/match-proof --video /path/to/game.mkv
 gil-logger catalog-check catalog/example.catalog.json
-gil-logger evaluate golden/release-1.0.0-p0.json /path/to/bundles --sources /path/to/videos
+gil-logger evaluate /path/to/annotations.json /path/to/bundles --sources /path/to/videos
 ```
 
 The proof directory contains `report.html`, `frames/*.jpg`, `match.gil.json`,
@@ -178,18 +178,25 @@ integration data as a test failure. Use `GIL_CATALOG_OFFLINE=1` to disable
 catalog downloads and npm freshness checks. Geometry-only and synthetic
 catalog tests do not need the private snapshot.
 
-The package does not contain the source recording. See
-`docs/automatic-recognition.md`, `docs/event-format.md`, and
-`docs/proof-report.md` for operation and integrity limits. See
-`docs/dice-recognition.md` for the two dice classifiers and
-`docs/coverage-matrix.md` for the complete extraction roadmap. See
-`docs/current-data-pack.md` for current English names and visual indexing, and
-`docs/validation-2026-08-30.md` for the six-file regression run. See
-`docs/initial-debug-report.md` for the current evidence and limitations.
-Generated reference outputs are under `artifacts/sample-1/`.
+The package does not contain the source recording or generated reports.
+Evaluation requires a separately supplied annotation dataset and its matching
+bundles. To build and smoke-test a standalone distribution:
+
+```bash
+python -m pip install -e ".[dev]"
+python -m build
+python -m twine check dist/*
+python tools/check_distribution.py dist
+```
+
+The distribution check installs the wheel in an isolated virtual environment
+using the current environment's installed runtime dependencies, runs both
+console entry points outside the source tree, and checks that runtime assets
+are packaged while local snapshots and generated output are excluded. The
+build check does not authorize redistribution of game-derived assets.
 
 The project code is distributed under the MIT License in `LICENSE`; dependency
 and game trademark notices are in `THIRD_PARTY_NOTICES.md`. Downloaded catalogs
 and artwork remain external user cache data and are not included in release
-artifacts. See `docs/security-and-privacy.md`, `docs/support.md`, and
-`docs/release-checklist.md` for the release contract.
+artifacts. Tracked screen-recognition templates still require a provenance
+and redistribution review before publication.
