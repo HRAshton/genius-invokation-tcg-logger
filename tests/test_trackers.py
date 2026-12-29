@@ -1,6 +1,11 @@
 import unittest
 
-from gil_replay.trackers import BattleCounterTracker, FieldDiceTracker, HandSampleTracker, dice_delta
+from gil_replay.trackers import (
+    BattleCounterTracker,
+    FieldDiceTracker,
+    HandSampleTracker,
+    dice_delta,
+)
 
 
 class TrackerTests(unittest.TestCase):

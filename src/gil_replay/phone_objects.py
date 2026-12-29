@@ -4,6 +4,7 @@ Artwork and badge digits are independent RGB samples. No temporal carry-over.
 """
 from functools import lru_cache
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 
@@ -44,7 +45,7 @@ def read_slots(frame):
     if not valid(frame):
         return {}
     refs = references()
-    result = {}
+    result: dict[tuple[str, str, int], tuple[str | None, int | None]] = {}
     for side, top in (('opponent',33), ('ours',201)):
         for kind, left in (('support',125), ('summon',539)):
             for slot in range(4):
@@ -73,7 +74,7 @@ def read_slots(frame):
 def combine(samples):
     """Never vote away a readable contradiction, even by a majority."""
     minimum = 1 if len(samples)==1 else 2
-    result = {'ours': [], 'opponent': []}
+    result: dict[str, Any] = {'ours': [], 'opponent': []}
     unknown = []
     if not samples or not all(samples):
         return None
@@ -136,7 +137,7 @@ def _catalog_support_references():
     import cv2
 
     from .local_catalog import action_rows, rgb_templates
-    by_art = {}
+    by_art: dict[Any, list[dict[str, Any]]] = {}
     for row in action_rows().values():
         by_art.setdefault(row['art'], []).append(row)
     refs, identities = [], []

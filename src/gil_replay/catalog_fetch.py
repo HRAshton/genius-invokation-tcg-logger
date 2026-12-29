@@ -232,7 +232,7 @@ def _catalog_lock(destination: Path):
 
                     stream.seek(0)
                     # Windows permits locking a byte beyond the end of file.
-                    msvcrt.locking(stream.fileno(), msvcrt.LK_NBLCK, 1)
+                    msvcrt.locking(stream.fileno(), msvcrt.LK_NBLCK, 1)  # type: ignore[attr-defined]
                 else:
                     import fcntl
 

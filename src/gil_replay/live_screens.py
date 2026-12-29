@@ -63,7 +63,7 @@ def repeated_portrait_slots(portraits: list[np.ndarray]) -> set[int]:
     Generic playable-character matching cannot establish NPC identities from
     repeated art. Explicitly calibrated NPC readers remain independent.
     """
-    repeated = set()
+    repeated: set[int] = set()
     for i, left in enumerate(portraits):
         if left.ndim != 3 or left.size == 0 or left.std() < 12:
             continue

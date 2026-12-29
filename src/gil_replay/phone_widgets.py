@@ -159,7 +159,7 @@ def hp(frame_gray,x,y):
     if strip is None or strip.size%(15*19):
         return None
     labels=list(range(1,13))+[5,10,9,3,7,6,2,8,4,1]
-    scores={}
+    scores: dict[int, float] = {}
     for label,t in zip(labels,strip.reshape(-1,15,19), strict=False):
         scores[label]=max(scores.get(label,-1),correlation(tile,t))
     ranked=sorted(scores.items(),key=lambda item:item[1],reverse=True)
@@ -198,7 +198,7 @@ def cryo_auras(frame,centers=(307,386,465)):
         return dict(slots=[None]*len(centers),active=None)
     rgb_refs={y:cv2.cvtColor(template(n,True),cv2.COLOR_BGR2RGB)
               for y,n in ((30,"aura-cryo"),(45,"aura-cryo-active"))}
-    slots=[]
+    slots: list[str | None] = []
     active=[]
     for i,x in enumerate(centers):
         if not 6<=x<766:
