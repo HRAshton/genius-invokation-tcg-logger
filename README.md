@@ -402,6 +402,32 @@ example checks seals, file hashes and basic references only; use
 Proof paths are package-relative, and the directory must be transferred intact.
 No external consumer or game integration is certified by these tests.
 
+## Validation gates
+
+The GitHub Actions validation workflow runs the existing cross-platform
+tests and distribution checks, plus blocking Ruff, mypy and pip-audit
+checks. Superseded runs for the same ref are cancelled automatically.
+No lint rule or type-check diagnostic is globally disabled to bypass a
+failure. The dependency audit scans the exact resolved runtime dependency
+versions (including transitive dependencies) in an isolated Linux/Python
+3.11 environment, excluding the unpublished GIL distribution itself.
+Advisory service outages or detected vulnerabilities fail the audit.
+This does not certify every possible dependency resolution, FFmpeg build,
+operating system, or private catalog.
+
+For local code checks with the development extra installed:
+
+```bash
+python -m ruff check src tests tools
+python -m mypy src/gil_replay
+```
+
+Match-local battle counter, field dice and hand sampling stability are
+handled by independent temporal trackers in `gil_replay.trackers`.
+The recorder remains responsible for observations, event emission and
+output publication. Thresholds and conservative identity policies have
+not changed.
+
 ## Tests
 
 ```bash

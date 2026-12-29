@@ -114,8 +114,8 @@ class CardPresentationSegmenter:
             if self._items and analysis.at_ms - int(self._items[-1]["at_ms"]) > self.max_gap_ms:
                 return self._finish()
             return []
-        item = {**presentation, "at_ms": analysis.at_ms}
-        completed = []
+        item: dict[str, Any] = {**presentation, "at_ms": analysis.at_ms}
+        completed: list[dict[str, Any]] = []
         if self._items:
             last = self._items[-1]
             actor = item.get("actor_side")
@@ -196,8 +196,8 @@ class ElementalTuningSegmenter:
             if self._items and analysis.at_ms - int(self._items[-1]["at_ms"]) > self.max_gap_ms:
                 return self._finish()
             return []
-        item = {**tuning, "at_ms": analysis.at_ms}
-        completed = []
+        item: dict[str, Any] = {**tuning, "at_ms": analysis.at_ms}
+        completed: list[dict[str, Any]] = []
         if self._items and analysis.at_ms - int(self._items[-1]["at_ms"]) > self.max_gap_ms:
             completed = self._finish()
         previous = max(self._items, key=self._rank, default=None)

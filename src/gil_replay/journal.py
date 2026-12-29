@@ -102,7 +102,7 @@ def recover_journal(path: Path) -> dict[str, Any]:
             except (ValueError, TypeError, KeyError, AttributeError, OverflowError) as error:
                 raise JournalError(f"Journal line {number}: {error}") from error
 
-    matches = []
+    matches: list[dict[str, Any]] = []
     for match_id, writer in writers.items():
         bundle = writer.bundle()
         verification = verify_bundle(bundle)

@@ -23,18 +23,18 @@ def sha256_value(value: Any) -> str:
 
 def strict_json_loads(raw: str | bytes) -> Any:
     """Reject ambiguous object keys and non-finite JSON numbers."""
-    def unique(pairs):
-        result = {}
+    def unique(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+        result: dict[str, Any] = {}
         for key, value in pairs:
             if key in result:
                 raise ValueError(f"Duplicate JSON key: {key}")
             result[key] = value
         return result
 
-    def invalid_constant(value):
+    def invalid_constant(value: str) -> None:
         raise ValueError(f"Non-finite JSON number: {value}")
 
-    def finite_float(value):
+    def finite_float(value: str) -> float:
         number = float(value)
         if not math.isfinite(number):
             raise ValueError(f"Non-finite JSON number: {value}")

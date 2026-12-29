@@ -158,7 +158,7 @@ def run_runtime_benchmark(
     for number in range(1, repeats + 1):
         directory = output / f"run-{number:03d}"
         directory.mkdir()
-        metrics = {}
+        metrics: dict[str, Any] = {}
         errors = []
         try:
             summary = _run_worker(source, catalog_path, directory, fps, proof, schema_version)
@@ -178,7 +178,7 @@ def run_runtime_benchmark(
         visual_index is not None and _sha256(visual_index) != index_hash
     ):
         failures.append("Benchmark inputs changed during measurement")
-    aggregates = {}
+    aggregates: dict[str, dict[str, float] | None] = {}
     for key in ("elapsed_seconds", "effective_processing_fps", "processing_realtime_factor",
                 "peak_rss_bytes", "cpu_seconds", "output_bytes"):
         values = [run["metrics"].get(key) for run in runs]

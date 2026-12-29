@@ -51,8 +51,8 @@ def _peak_rss_bytes() -> int | None:
 
         counters = ProcessMemoryCounters()
         counters.cb = ctypes.sizeof(counters)
-        get_current_process = ctypes.windll.kernel32.GetCurrentProcess
-        get_process_memory_info = ctypes.windll.psapi.GetProcessMemoryInfo
+        get_current_process = ctypes.windll.kernel32.GetCurrentProcess  # type: ignore[attr-defined]
+        get_process_memory_info = ctypes.windll.psapi.GetProcessMemoryInfo  # type: ignore[attr-defined]
         get_current_process.argtypes = []
         get_current_process.restype = wintypes.HANDLE
         get_process_memory_info.argtypes = [
