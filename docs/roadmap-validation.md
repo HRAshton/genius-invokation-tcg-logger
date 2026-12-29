@@ -7,6 +7,8 @@ The requested `gil-initial` ref was absent when inspected. The other
 available branch, `fix/gil-review`, was 57 commits behind main and
 5 ahead. The baseline GitHub push workflow was reported successful;
 no baseline local run was available.
+The first roadmap increment at `3501c2c26834414d25dd02b332edad2c442cf892`
+passed Offline validation (run 52634811707).
 
 This branch is an **incomplete Batch 1 candidate for local validation**,
 not a completed roadmap or empirical validation report. It preserves
@@ -20,11 +22,11 @@ Replay v4 and the existing CI configuration. It performs no game input.
 | OBS-03, OBS-04 | Partial: stream samples the calibrated field and links changed state to timestamped ledger observations and optional proof frames. No continuous coverage during all phases or detail panels yet. |
 | OBS-05–07 | New temporal confirmation, per-field abstention, no duplicate unchanged state, no combat cause attribution. Needs real sequence validation. |
 | UI-01–03 | Existing phase templates, language-neutral fallback, phone controls and numeric glyph readers; incomplete language-independent button state and phase matrix. |
-| CH-01 | HP integration for both three-slot rows in the supported context; energy fact reconciliation tested synthetically only. Full visible energy geometry and inactive pips not integrated. |
+| CH-01 | HP integration for both three-slot rows in the supported context; local active/standby energy uses catalog-bound 1–3 pip geometry and existing video energy reader. Opponent energy and broader layout coverage remain unverified. |
 | CH-02 | Active slot reconciliation and stable positional mapping, including explicit opponent knockout layouts. Other layouts and opponent turns not yet covered. |
 | CH-03 | Absolute observed HP=0 and positive recovery update existing defeated state; no inferred death on missing data. Full real revival sequence required. |
-| CH-04 | Existing video aura and phone Cryo readers recognize positive icons. A complete aura set cannot be inferred from a positive single icon; no automatic aura events added yet. |
-| CH-05 | Existing Replay v4 absolute state and active-character events are used, with evidence; local tests pending. |
+| CH-04 | The existing video aura reader now supplies positive slot-bound observations on both sides. Debounced evidence is linked to a no-op unresolved observation event, never to a complete aura-set update. Multi-icon completeness and confirmed removal remain open. |
+| CH-05 | Existing Replay v4 absolute state, active-character and unresolved observation events are used, with evidence. First increment CI passed; current increment requires full validation. |
 | EQ-01–03, ST-01–03 | Existing enemy shield and equipment-related readers/tests are building blocks; continuous equipment identity, presence, status and counter reconciliation still required. |
 | FLD-01, PNL-01–04 | Existing phone object/field observation and panel classification modules are building blocks; full two-sided Replay integration, identity refinement and counters remain pending. |
 | CMB-01–03, FUS-01–02 | Replay supports combat events, but evidence-backed causal fusion is not implemented by this increment. Absolute HP changes deliberately do not emit damage or healing. |
@@ -51,6 +53,25 @@ ledger confidence is a fixed engineering convention, not a measured
 probability. Frame scaling and false-positive rates still require
 real recordings. Rapid actions between samples may be missed.
 
+For local energy, capacity comes from the pinned catalog entry of a
+previously identified reference slot. The adapter uses the reviewed
+active and standby pip centers; unknown capacity, defeated characters,
+ambiguous colors and flat masked regions abstain. Capacity is part of
+the temporal candidate and is checked again before emission. The
+catalog value selects the sampling geometry; it is not written as a
+visually observed maximum. Non-uniform overlays and catalog identity
+corrections need further empirical validation. No opponent pip geometry
+is assumed.
+
+Aura matching samples the calibrated icon center for a living slot
+and its active/standby position. It confirms a single positive icon,
+not a complete set, and emits an `observation_unresolved` event with
+`scope: positive_only` and a timestamped observation. This does not
+mutate the Replay v4 `auras` field. Repeated matching icons are
+deduplicated; disappearance, reapplication of the same element and
+coexisting icons cannot be distinguished with the present evidence.
+Opponent aura deduplication resets on confirmed new battles.
+
 ## Local checks
 
 Use Python 3.11–3.13 (3.11 for matching lint/type/distribution jobs).
@@ -66,7 +87,7 @@ python -m pip install -e ".[dev]"
 python -m pip check
 export GIL_CATALOG_OFFLINE=1
 export GIL_CATALOG_NPM_CHECK=0
-python -B -m unittest discover -s tests -p test_character_tracking.py -v
+python -B -m unittest discover -s tests -p 'test_character*.py' -v
 python -B -m unittest discover -s tests -p test_replay_v4.py -v
 python -B -m unittest discover -s tests -v
 python -m ruff check src tests tools
@@ -127,7 +148,11 @@ baseline measurements.
 The environment could read and write repository objects using the
 GitHub connector, but direct git clone failed because github.com could
 not be resolved. The complete working tree and binary fixtures were
-therefore unavailable for local execution. The new tests, Ruff, mypy,
-distribution checks and empirical recordings require a real checkout.
-Review the diff and local outputs before integration; no CI result for
-the candidate is asserted here. Do not merge until required gates pass.
+therefore unavailable for local execution. The current character tracker was copied from its Git blob and its
+Git object hash verified. Four isolated local Python 3.13 checks passed
+(distinct adjacent samples, conflicts/reset, capacity changes, aura
+confirmation/order). These are component checks, not a complete
+repository or fixture run. Ruff and mypy are not installed locally.
+The new regression tests, full suite, quality and distribution checks
+and empirical recordings require a real checkout or CI. Do not merge
+until required gates pass.
