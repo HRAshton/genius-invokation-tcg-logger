@@ -6,6 +6,9 @@ from collections import defaultdict
 from pathlib import Path
 from typing import Any
 
+import numpy as np
+from scipy.optimize import linear_sum_assignment
+
 from .ledger import verify_bundle
 
 
@@ -145,6 +148,43 @@ def _prediction_identity_counts(event: dict[str, Any]) -> tuple[int, int]:
     return 0, 0
 
 
+def _match_events(expected, predictions):
+    """Maximize exact matches, then compatible pairs, then minimize timing error."""
+    assignments = {}
+    for kind in sorted({item["kind"] for item in expected}):
+        rows = [i for i, item in enumerate(expected) if item["kind"] == kind]
+        columns = [i for i, event in enumerate(predictions) if event.get("kind") == kind]
+        if not columns:
+            continue
+        size = len(rows)
+        match_bonus = size + 1
+        exact_bonus = match_bonus ** 2
+        unmatched = exact_bonus + match_bonus
+        # Each annotation has a dummy unmatched column. The penalties dominate
+        # the sum of all normalized timing errors, so identity takes precedence.
+        costs = np.full((size, len(columns) + size), unmatched + 1.0)
+        costs[:, len(columns):] = unmatched
+        scale = max(1, *(int(expected[i].get("tolerance_ms", 750)) for i in rows))
+        for row, i in enumerate(rows):
+            annotation = expected[i]
+            at_ms = int(annotation.get("at_ms", 0))
+            tolerance = int(annotation.get("tolerance_ms", 750))
+            for column, j in enumerate(columns):
+                event = predictions[j]
+                distance = abs(int(event.get("at_ms", 0)) - at_ms)
+                if distance > tolerance or (
+                    "actor" in annotation and event.get("actor") != annotation["actor"]
+                ) or not _payload_contains(event.get("payload", {}), annotation.get("payload", {})):
+                    continue
+                _, _, exact = _identity_score(annotation.get("identity"), _identity(event))
+                costs[row, column] = distance / scale + (0 if exact else exact_bonus)
+        matched_rows, matched_columns = linear_sum_assignment(costs)
+        for row, column in zip(matched_rows, matched_columns, strict=True):
+            if column < len(columns) and costs[row, column] < unmatched:
+                assignments[rows[row]] = columns[column]
+    return assignments
+
+
 def evaluate_dataset(
     annotations: dict[str, Any],
     bundle_root: Path,
@@ -216,42 +256,36 @@ def evaluate_dataset(
         expected_events = expected.get("events", [])
         if not isinstance(expected_events, list):
             raise EvaluationError(f"{fixture_id}: expected.events must be a list")
-        scored_kinds = {str(item.get("kind")) for item in expected_events}
+        for annotation in expected_events:
+            if not isinstance(annotation, dict) or not isinstance(annotation.get("kind"), str) or not annotation["kind"]:
+                raise EvaluationError(f"{fixture_id}: expected event requires a kind")
+            if int(annotation.get("tolerance_ms", 750)) < 0:
+                raise EvaluationError(f"{fixture_id}: tolerance_ms cannot be negative")
+        explicit_kinds = expected.get("scored_kinds", [])
+        if not isinstance(explicit_kinds, list) or any(
+            not isinstance(kind, str) or not kind for kind in explicit_kinds
+        ):
+            raise EvaluationError(f"{fixture_id}: expected.scored_kinds must be a list of event kinds")
+        scored_kinds = {item["kind"] for item in expected_events} | set(explicit_kinds)
         predictions = [
             event for event in bundle.get("events", []) if str(event.get("kind")) in scored_kinds
         ]
-        unused = set(range(len(predictions)))
+        assignments = _match_events(expected_events, predictions)
+        unused = set(range(len(predictions))) - set(assignments.values())
         fixture_metrics = _blank_metrics()
 
-        for annotation in expected_events:
-            kind = str(annotation.get("kind", ""))
+        for annotation_index, annotation in enumerate(expected_events):
+            kind = annotation["kind"]
             at_ms = int(annotation.get("at_ms", 0))
-            tolerance_ms = int(annotation.get("tolerance_ms", 750))
-            actor_specified = "actor" in annotation
-            candidates = [
-                index
-                for index in unused
-                if predictions[index].get("kind") == kind
-                and abs(int(predictions[index].get("at_ms", 0)) - at_ms) <= tolerance_ms
-                and (
-                    not actor_specified
-                    or predictions[index].get("actor") == annotation.get("actor")
-                )
-                and _payload_contains(
-                    predictions[index].get("payload", {}), annotation.get("payload", {})
-                )
-            ]
             detector = _detector(kind)
             event_metrics = _blank_metrics()
-            if not candidates:
+            if annotation_index not in assignments:
                 event_metrics["false_negatives"] = 1
+                _, total, _ = _identity_score(annotation.get("identity"), None)
+                event_metrics["identity_expected"] = total
                 semantic_errors.append(f"{fixture_id}: missing {kind} near {at_ms} ms")
             else:
-                index = min(
-                    candidates,
-                    key=lambda value: abs(int(predictions[value]["at_ms"]) - at_ms),
-                )
-                unused.remove(index)
+                index = assignments[annotation_index]
                 predicted = predictions[index]
                 expected_identity = annotation.get("identity")
                 correct, total, exact = _identity_score(expected_identity, _identity(predicted))

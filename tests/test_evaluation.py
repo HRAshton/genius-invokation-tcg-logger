@@ -107,6 +107,62 @@ class EvaluationTests(unittest.TestCase):
             self.assertEqual(result["metrics"]["overall"]["false_positives"], 1)
             self.assertEqual(result["metrics"]["overall"]["false_negatives"], 1)
 
+    def test_overlapping_windows_use_global_one_to_one_matching(self) -> None:
+        with TemporaryDirectory() as temporary:
+            annotations, bundles, sources = self._fixture(Path(temporary))
+            writer = LedgerWriter(_header())
+            for at_ms in (800, 1100):
+                writer.append(at_ms=at_ms, kind="phase_changed", payload={"phase": "roll"})
+            (bundles / "fixture-one" / "match.gil.json").write_text(
+                json.dumps(writer.bundle()), encoding="utf-8"
+            )
+            annotations["fixtures"][0]["expected"]["events"] = [
+                {"kind": "phase_changed", "at_ms": 1050, "tolerance_ms": 300},
+                {"kind": "phase_changed", "at_ms": 1100, "tolerance_ms": 0},
+            ]
+            result = evaluate_dataset(annotations, bundles, source_root=sources)
+            self.assertTrue(result["valid"], result)
+            self.assertEqual(result["metrics"]["overall"]["true_positives"], 2)
+
+    def test_identity_match_takes_precedence_over_nearest_timestamp(self) -> None:
+        with TemporaryDirectory() as temporary:
+            annotations, bundles, sources = self._fixture(Path(temporary))
+            writer = LedgerWriter(_header())
+            for at_ms, name in ((1000, "Wrong"), (1200, "Known Card")):
+                writer.append(
+                    at_ms=at_ms, kind="hand_snapshot", actor="player",
+                    payload={"stage": "action_field", "observed_count": 2,
+                             "cards": [{"match": {"name_en": name}}, {}]},
+                )
+            (bundles / "fixture-one" / "match.gil.json").write_text(
+                json.dumps(writer.bundle()), encoding="utf-8"
+            )
+            result = evaluate_dataset(annotations, bundles, source_root=sources)
+            metrics = result["metrics"]["overall"]
+            self.assertEqual(metrics["true_positives"], 1)
+            self.assertEqual(metrics["false_positives"], 1)
+            self.assertEqual(metrics["false_negatives"], 0)
+
+    def test_explicit_negative_event_kind_counts_false_positives(self) -> None:
+        with TemporaryDirectory() as temporary:
+            annotations, bundles, sources = self._fixture(Path(temporary))
+            expected = annotations["fixtures"][0]["expected"]
+            expected["events"] = []
+            expected["scored_kinds"] = ["hand_snapshot"]
+            result = evaluate_dataset(annotations, bundles, source_root=sources)
+            self.assertFalse(result["semantic_valid"])
+            self.assertEqual(result["metrics"]["overall"]["false_positives"], 1)
+
+    def test_missing_event_counts_annotated_identity_in_denominator(self) -> None:
+        with TemporaryDirectory() as temporary:
+            annotations, bundles, sources = self._fixture(Path(temporary))
+            annotations["fixtures"][0]["expected"]["events"][0]["at_ms"] = 5000
+            result = evaluate_dataset(annotations, bundles, source_root=sources)
+            metrics = result["metrics"]["overall"]
+            self.assertEqual(metrics["false_negatives"], 1)
+            self.assertEqual(metrics["identity_expected"], 1)
+            self.assertEqual(metrics["exact_name_accuracy"], 0)
+
     def test_source_hash_failure_is_distinct_and_paths_cannot_escape(self) -> None:
         with TemporaryDirectory(dir=Path(__file__).parent) as temporary:
             annotations, bundles, sources = self._fixture(Path(temporary))
