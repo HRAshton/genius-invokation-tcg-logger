@@ -1,0 +1,19 @@
+# Local planning
+/ROADMAP.md
+
+# Python and tooling
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+build/
+dist/
+
+# Local catalogs, dependencies and generated logs
+/catalog/local-snapshot/
+/npm/node_modules/
+/npm/.cache/
+/artifacts/
