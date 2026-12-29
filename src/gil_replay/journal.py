@@ -16,6 +16,7 @@ def recover_journal(path: Path) -> dict[str, Any]:
     writers: dict[str, LedgerWriter] = {}
     observation_ids: dict[str, set[str]] = {}
     ended: set[str] = set()
+    complete_matches: set[str] = set()
     saved: set[str] = set()
     truncated_tail = False
     with path.open("rb") as stream:
@@ -73,8 +74,10 @@ def recover_journal(path: Path) -> dict[str, Any]:
                     )
                     if replayed != event:
                         raise JournalError("event is not canonical")
-                    if event["kind"] == "match_ended":
+                    if event["kind"] in {"match_ended", "recording_ended"}:
                         ended.add(match_id)
+                    if event["kind"] == "match_ended":
+                        complete_matches.add(match_id)
                 elif kind == "observation":
                     if match_id in ended:
                         raise JournalError("observation after match end")
@@ -110,8 +113,8 @@ def recover_journal(path: Path) -> dict[str, Any]:
         verification = verify_bundle(bundle)
         if not verification["valid"]:
             raise JournalError(f"{match_id}: invalid replay: {verification['errors']}")
-        complete = match_id in ended
-        if not complete:
+        complete = match_id in complete_matches
+        if match_id not in ended:
             # A prefix is useful for diagnosis, but is not a finished match
             # bundle. Remove its seal and format to prevent accidental use.
             bundle.pop("seal")
@@ -120,7 +123,7 @@ def recover_journal(path: Path) -> dict[str, Any]:
             "match_id": match_id,
             "complete": complete,
             "publication_recorded": match_id in saved,
-            "bundle" if complete else "recovered_prefix": bundle,
+            "bundle" if match_id in ended else "recovered_prefix": bundle,
         })
     return {
         "format": "gil-journal-recovery",

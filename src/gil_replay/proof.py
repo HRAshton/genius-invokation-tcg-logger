@@ -18,6 +18,7 @@ PROOF_EVENT_KINDS = frozenset(
     {
         "match_started",
         "match_ended",
+        "recording_ended",
         "battle_started",
         "battle_counter_observed",
         "battle_ended",
@@ -60,6 +61,7 @@ PROOF_EVENT_KINDS = frozenset(
 EVENT_LABELS = {
     "match_started": "Match start",
     "match_ended": "Match end",
+    "recording_ended": "Recording stopped before a match result",
     "battle_started": "Battle start",
     "battle_counter_observed": "Battle X/Y counter",
     "battle_ended": "Battle end",
