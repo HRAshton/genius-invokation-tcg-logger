@@ -28,7 +28,7 @@ class InteroperabilityTests(unittest.TestCase):
                               capture_output=True, text=True, encoding="utf-8")
 
     def fixture(self):
-        return json.loads((CONTRACTS / "synthetic-v3.gil.json").read_text(encoding="utf-8"))
+        return json.loads((CONTRACTS / "synthetic-v4.gil.json").read_text(encoding="utf-8"))
 
     def test_golden_replay_matches_writer_and_independent_consumer(self):
         bundle = self.fixture()
@@ -40,7 +40,7 @@ class InteroperabilityTests(unittest.TestCase):
             writer.append(**{key: value for key, value in event.items() if key != "seq"})
         self.assertEqual(writer.bundle(), bundle)
         self.assertTrue(verify_bundle(bundle)["valid"])
-        result = self.consume(CONTRACTS / "synthetic-v3.gil.json")
+        result = self.consume(CONTRACTS / "synthetic-v4.gil.json")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(json.loads(result.stdout), {
             "match_id": "synthetic-interop", "round": 1, "winner": None,
@@ -51,7 +51,7 @@ class InteroperabilityTests(unittest.TestCase):
         with TemporaryDirectory() as temporary:
             root = Path(temporary)
             bundle = self.fixture()
-            log = CONTRACTS / "synthetic-v3.gil.json"
+            log = CONTRACTS / "synthetic-v4.gil.json"
             frame = root / "synthetic.jpg"
             Image.new("RGB", (32, 18), (50, 80, 100)).save(frame)
             moments = select_proof_moments(bundle)
@@ -62,7 +62,7 @@ class InteroperabilityTests(unittest.TestCase):
                 source_name="synthetic", analyzed_frame_count=len(moments),
             )
             if Draft202012Validator is not None:
-                self.validate_schema("proof-v1.schema.json", manifest)
+                self.validate_schema("proof-v2.schema.json", manifest)
             moved = root / "moved"
             output.rename(moved)
             self.assertTrue(verify_proof_package(moved)["valid"])
@@ -82,4 +82,4 @@ class InteroperabilityTests(unittest.TestCase):
 
     @unittest.skipIf(Draft202012Validator is None, "jsonschema dev dependency unavailable")
     def test_versioned_replay_schema(self):
-        self.validate_schema("replay-v3.schema.json", self.fixture())
+        self.validate_schema("replay-v4.schema.json", self.fixture())

@@ -9,7 +9,7 @@ from gil_replay.ledger import LedgerWriter, verify_bundle
 from gil_replay.state import ReplayError
 
 
-def header(observer: str = "p1", *, schema_version: int = 1, catalog: dict | None = None) -> dict:
+def header(observer: str = "p1", *, schema_version: int = 4, catalog: dict | None = None) -> dict:
     result = {
         "schema_version": schema_version,
         "match_id": "match-test",
@@ -19,14 +19,14 @@ def header(observer: str = "p1", *, schema_version: int = 1, catalog: dict | Non
                 "id": "p1",
                 "hand_count": 5,
                 "deck_count": 30,
-                "characters": [{"id": "p1.c1", "max_hp": 10}],
+                "characters": [{"id": "p1.c1", "hp": 10, "max_hp": 10}],
                 "active_character": "p1.c1",
             },
             {
                 "id": "p2",
                 "hand_count": 5,
                 "deck_count": 30,
-                "characters": [{"id": "p2.c1", "max_hp": 10}],
+                "characters": [{"id": "p2.c1", "hp": 10, "max_hp": 10}],
                 "active_character": "p2.c1",
             },
         ],
@@ -38,7 +38,7 @@ def header(observer: str = "p1", *, schema_version: int = 1, catalog: dict | Non
 
 class LedgerTests(unittest.TestCase):
     def test_hand_snapshot_can_reconcile_observed_count(self) -> None:
-        writer = LedgerWriter(header(schema_version=3))
+        writer = LedgerWriter(header(schema_version=4))
         writer.append(
             at_ms=1000,
             kind="hand_snapshot",
@@ -49,7 +49,7 @@ class LedgerTests(unittest.TestCase):
         self.assertEqual(writer.state["players"]["p1"]["hand_count"], 7)
 
     def test_tuned_card_is_removed_from_candidate_only_visible_hand(self) -> None:
-        writer = LedgerWriter(header(schema_version=3))
+        writer = LedgerWriter(header(schema_version=4))
         writer.append(
             at_ms=1000,
             kind="hand_snapshot",
@@ -77,7 +77,7 @@ class LedgerTests(unittest.TestCase):
         self.assertEqual(writer.state["players"]["p1"]["visible_hand"], [])
 
     def test_unresolved_tuning_changes_count_without_guessing_visible_identity(self) -> None:
-        writer = LedgerWriter(header(schema_version=3))
+        writer = LedgerWriter(header(schema_version=4))
         writer.append(
             at_ms=1000,
             kind="hand_snapshot",
@@ -100,7 +100,7 @@ class LedgerTests(unittest.TestCase):
         self.assertEqual(len(writer.state["players"]["p1"]["visible_hand"]), 1)
 
     def test_confirmed_tuning_does_not_double_decrement_reconciled_hand(self) -> None:
-        writer = LedgerWriter(header(schema_version=3))
+        writer = LedgerWriter(header(schema_version=4))
         writer.append(
             at_ms=1000,
             kind="hand_snapshot",
@@ -241,7 +241,7 @@ class LedgerTests(unittest.TestCase):
         self.assertFalse(verify_bundle([])["valid"])
 
     def test_verifier_rejects_ambiguous_or_invalid_evidence(self) -> None:
-        from gil_replay.canonical import sha256_value
+        from gil_replay.canonical import replay_seal
 
         for case in ("duplicate", "missing_id", "unhashable_reference", "wrong_format",
                      "schema_mismatch"):
@@ -260,11 +260,11 @@ class LedgerTests(unittest.TestCase):
                 else:
                     bundle["schema_version"] = 3
                 bundle.pop("seal")
-                bundle["seal"] = sha256_value(bundle)
+                bundle["seal"] = replay_seal(bundle)
                 self.assertFalse(verify_bundle(bundle)["valid"])
 
     def test_resealed_structurally_invalid_bundles_are_rejected(self):
-        from gil_replay.canonical import sha256_value
+        from gil_replay.canonical import replay_seal
 
         for case in ("version", "timestamp", "confidence", "missing_detector",
                      "missing_payload", "duplicate_evidence", "boolean_sequence"):
@@ -286,7 +286,7 @@ class LedgerTests(unittest.TestCase):
                 else:
                     bundle["events"][0]["seq"] = False
                 bundle.pop("seal")
-                bundle["seal"] = sha256_value(bundle)
+                bundle["seal"] = replay_seal(bundle)
                 self.assertFalse(verify_bundle(bundle)["valid"])
 
     def test_lifecycle_and_negative_damage_are_rejected(self):
@@ -307,7 +307,7 @@ class LedgerTests(unittest.TestCase):
         bundle["observations"][0]["confidence"] = float("nan")
         self.assertFalse(verify_bundle(bundle)["valid"])
 
-    def test_schema_three_card_play_records_catalog_type(self) -> None:
+    def test_schema_four_card_play_records_catalog_type(self) -> None:
         manifest = {
             "schema_version": 2,
             "catalog_id": "test-catalog",
@@ -328,7 +328,7 @@ class LedgerTests(unittest.TestCase):
             path = Path(temporary) / "catalog.json"
             path.write_text(json.dumps(manifest), encoding="utf-8")
             catalog = CardCatalog.load(path)
-            writer = LedgerWriter(header(schema_version=3, catalog=catalog.summary()))
+            writer = LedgerWriter(header(schema_version=4, catalog=catalog.summary()))
             writer.append(
                 at_ms=1000,
                 kind="hand_snapshot",
@@ -361,7 +361,7 @@ class LedgerTests(unittest.TestCase):
             wrong = CardCatalog(changed_manifest, path)
             self.assertFalse(verify_bundle(bundle, catalog=wrong)["valid"])
         event = next(item for item in bundle["events"] if item["kind"] == "card_played")
-        self.assertEqual(bundle["schema_version"], 3)
+        self.assertEqual(bundle["schema_version"], 4)
         self.assertEqual(event["payload"]["card_type"], "event")
         self.assertEqual(event["payload"]["card_subtypes"], ["food"])
         self.assertEqual(bundle["final_state"]["players"]["p1"]["hand_count"], 4)
@@ -372,10 +372,10 @@ class LedgerTests(unittest.TestCase):
         )
         self.assertTrue(verify_bundle(bundle)["valid"])
 
-    def test_schema_three_rejects_card_play_without_type(self) -> None:
+    def test_schema_four_rejects_card_play_without_type(self) -> None:
         writer = LedgerWriter(
             header(
-                schema_version=3,
+                schema_version=4,
                 catalog={
                     "catalog_id": "test",
                     "game_version": "6.2",
@@ -391,13 +391,13 @@ class LedgerTests(unittest.TestCase):
                 payload={"card_id": "x", "count": 1},
             )
 
-    def test_schema_three_rejects_card_catalog_revision_mismatch(self) -> None:
+    def test_schema_four_rejects_card_catalog_revision_mismatch(self) -> None:
         catalog_header = {
             "catalog_id": "test",
             "game_version": "6.2",
             "revision": "header-revision",
         }
-        writer = LedgerWriter(header(schema_version=3, catalog=catalog_header))
+        writer = LedgerWriter(header(schema_version=4, catalog=catalog_header))
         with self.assertRaises(ReplayError):
             writer.append(
                 at_ms=1000,

@@ -78,7 +78,7 @@ def check_distribution(directory: Path) -> None:
             executable = scripts / (command + (".exe" if os.name == "nt" else ""))
             run(executable, "--help")
             run(executable, "catalog-check", ROOT / "catalog" / "example.catalog.json")
-            run(executable, "verify", ROOT / "src" / "gil_replay" / "contracts" / "synthetic-v3.gil.json")
+            run(executable, "verify", ROOT / "src" / "gil_replay" / "contracts" / "synthetic-v4.gil.json")
     print(f"Validated {len(assets)} runtime assets and both installed entry points.")
 
 

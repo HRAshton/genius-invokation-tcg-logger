@@ -25,25 +25,12 @@ from .visual_identity import hamming_distance
 _HAND_STATE_CONTINUITY_WINDOW_MS = 20_000
 
 
-def _players(observer_id: str, opponent_id: str, *, schema_version: int = 3) -> list[dict[str, Any]]:
-    if schema_version == 4:
-        # Slot identifiers are reference positions, not confirmed characters.
-        return [
-            {"id": player_id, "characters": [
-                {"id": f"{player_id}.character_{index}"} for index in range(1, 4)
-            ]}
-            for player_id in (observer_id, opponent_id)
-        ]
+def _players(observer_id: str, opponent_id: str) -> list[dict[str, Any]]:
+    # Slot identifiers are reference positions, not confirmed characters.
     return [
-        {
-            "id": player_id,
-            "hand_count": 5,
-            "deck_count": 25,
-            "characters": [
-                {"id": f"{player_id}.character_{index}", "max_hp": 10} for index in range(1, 4)
-            ],
-            "active_character": f"{player_id}.character_1",
-        }
+        {"id": player_id, "characters": [
+            {"id": f"{player_id}.character_{index}"} for index in range(1, 4)
+        ]}
         for player_id in (observer_id, opponent_id)
     ]
 
@@ -149,11 +136,7 @@ class MatchRecorder:
         catalog: CardCatalog | None = None,
         battle_counter_available: bool = True,
         proof_report: bool = False,
-        schema_version: int = 3,
     ):
-        if schema_version not in {3, 4}:
-            raise ValueError("Recording supports replay schema 3 or 4")
-        self.schema_version = schema_version
         self.output_directory = output_directory
         self.journal_path = journal_path
         self.observer_id = observer_id
@@ -224,7 +207,7 @@ class MatchRecorder:
             unavailable_coverage.append("multi-battle numeric counter (tesseract unavailable)")
         self.writer = LedgerWriter(
             {
-                "schema_version": schema_version,
+                "schema_version": 4,
                 "match_id": self.match_id,
                 "observer_id": observer_id,
                 "opponent_id": opponent_id,
@@ -234,20 +217,13 @@ class MatchRecorder:
                     "analysis_fps": fps,
                 },
                 "catalog": catalog.summary() if catalog is not None else None,
-                "players": _players(observer_id, opponent_id, schema_version=schema_version),
-                "initial_state_provenance": (
-                    {"basis": "unknown_until_observed",
-                     "character_slots": "reference_positions_not_confirmed_roster",
-                     "round_number": "recording_relative",
-                     "collections": "observed_entries_not_complete_game_state"}
-                    if schema_version == 4 else {
-                        "basis": "bootstrap_assumptions_not_observed",
-                        "assumed_fields": ["hand_count", "deck_count", "characters", "hp",
-                                           "max_hp", "energy", "max_energy", "active_character",
-                                           "dice", "dice_total"],
-                        "note": "Replay defaults are bookkeeping placeholders, not visual measurements.",
-                    }
-                ),
+                "players": _players(observer_id, opponent_id),
+                "initial_state_provenance": {
+                    "basis": "unknown_until_observed",
+                    "character_slots": "reference_positions_not_confirmed_roster",
+                    "round_number": "recording_relative",
+                    "collections": "observed_entries_not_complete_game_state",
+                },
                 "detector": {
                     "name": "gil-stream-context",
                     "version": "1.0.0rc1",
@@ -1683,25 +1659,7 @@ class MatchRecorder:
         self.pending_round_reroll = None
         details = segment.get("details", {})
         evidence, common = self._observe_segment(segment)
-        if self.current_battle_round_starts > 0 and self.schema_version == 3:
-            for actor in (self.observer_id, self.opponent_id):
-                deck_count = int(self.writer.state["players"][actor]["deck_count"])
-                draw_count = min(2, max(0, deck_count))
-                if draw_count:
-                    self._append(
-                        at_ms=int(segment["start_ms"]),
-                        kind="cards_drawn",
-                        actor=actor,
-                        payload={
-                            "count": draw_count,
-                            "source": "round_start_rule",
-                            "identities_visible": actor == self.observer_id,
-                        },
-                        visibility="private" if actor == self.observer_id else "public",
-                        evidence=[evidence],
-                        confidence=float(segment["score"]),
-                    )
-        if self.schema_version == 4 and self.current_battle_round_starts > 0:
+        if self.current_battle_round_starts > 0:
             self._last_hand_snapshot = None
         self.current_battle_round_starts += 1
         self._append(
@@ -1712,8 +1670,7 @@ class MatchRecorder:
                 "phase": "roll",
                 "battle_index": self.current_battle_index,
                 "round_started_in_battle": self.current_battle_round_starts,
-                **({"unobserved_round_draw": True} if self.schema_version == 4 and
-                   self.current_battle_round_starts > 1 else {}),
+                **({"unobserved_round_draw": True} if self.current_battle_round_starts > 1 else {}),
             },
             **common,
         )

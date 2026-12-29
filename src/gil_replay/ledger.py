@@ -13,7 +13,7 @@ if TYPE_CHECKING:
 
 
 GENESIS_HASH = "0" * 64
-SUPPORTED_SCHEMA_VERSIONS = {1, 2, 3, 4}
+REPLAY_SCHEMA_VERSION = 4
 
 
 def _text(value: Any) -> bool:
@@ -29,8 +29,8 @@ def _confidence(value: Any) -> bool:
 
 
 def _validate_header(header: dict[str, Any]) -> None:
-    version = header.get("schema_version", 1)
-    if type(version) is not int or version not in SUPPORTED_SCHEMA_VERSIONS:
+    version = header.get("schema_version")
+    if type(version) is not int or version != REPLAY_SCHEMA_VERSION:
         raise ReplayError("Unsupported replay schema version")
     if not _text(header.get("match_id")):
         raise ReplayError("Invalid header match_id")
@@ -74,7 +74,7 @@ def _record_error(record: Any, index: int, *, observation: bool) -> str | None:
 
 
 def _validate_header_event_contract(header: dict[str, Any], event: dict[str, Any]) -> None:
-    if int(header.get("schema_version", 1)) < 3 or event.get("kind") != "card_played":
+    if event.get("kind") != "card_played":
         return
     if event.get("actor") is None:
         raise ReplayError("card_played requires an actor")
@@ -94,14 +94,13 @@ def _validate_header_event_contract(header: dict[str, Any], event: dict[str, Any
 class LedgerWriter:
     def __init__(self, header: dict[str, Any]):
         self.header = deepcopy(header)
-        self.header.setdefault("schema_version", 1)
+        self.header.setdefault("schema_version", REPLAY_SCHEMA_VERSION)
         _validate_header(self.header)
         self.observations: list[dict[str, Any]] = []
         self.events: list[dict[str, Any]] = []
         self.state = initial_state(
             str(header["match_id"]),
             list(header["players"]),
-            schema_version=int(self.header.get("schema_version", 1)),
         )
 
     def observe(
@@ -195,7 +194,7 @@ class LedgerWriter:
     def bundle(self) -> dict[str, Any]:
         body = {
             "format": "gil-replay",
-            "schema_version": int(self.header.get("schema_version", 1)),
+            "schema_version": REPLAY_SCHEMA_VERSION,
             "header": deepcopy(self.header),
             "observations": deepcopy(self.observations),
             "events": deepcopy(self.events),
@@ -214,7 +213,7 @@ def verify_bundle(bundle: dict[str, Any], *, catalog: CardCatalog | None = None)
     if not isinstance(bundle, dict):
         return invalid("bundle must be an object")
     version = bundle.get("schema_version")
-    if type(version) is not int or version not in SUPPORTED_SCHEMA_VERSIONS:
+    if type(version) is not int or version != REPLAY_SCHEMA_VERSION:
         return invalid("unsupported replay schema version")
     try:
         expected_seal = replay_seal({key: value for key, value in bundle.items() if key != "seal"})
@@ -250,13 +249,9 @@ def verify_bundle(bundle: dict[str, Any], *, catalog: CardCatalog | None = None)
 
     try:
         _validate_header(header)
-        schema_version = header.get("schema_version", 1)
-        if bundle.get("schema_version") != schema_version:
-            errors.append("bundle schema version does not match header")
         state = initial_state(
             str(header["match_id"]),
             list(header["players"]),
-            schema_version=schema_version,
         )
     except (KeyError, TypeError, ValueError, AttributeError, OverflowError) as error:
         return invalid(f"invalid header: {error}")
@@ -272,7 +267,7 @@ def verify_bundle(bundle: dict[str, Any], *, catalog: CardCatalog | None = None)
             errors.append(f"event {index}: missing evidence references")
         try:
             _validate_header_event_contract(header, event)
-            if catalog is not None and schema_version >= 3 and event["kind"] == "card_played":
+            if catalog is not None and event["kind"] == "card_played":
                 payload = event["payload"]
                 expected = catalog.played_card_payload(payload["card_id"], count=payload.get("count", 1))
                 for field in ("name_en", "card_type", "card_subtypes", "catalog_ref"):
@@ -284,7 +279,7 @@ def verify_bundle(bundle: dict[str, Any], *, catalog: CardCatalog | None = None)
             break
 
     if bundle.get("final_state") != state or (
-        version == 4 and jcs_bytes(bundle.get("final_state")) != jcs_bytes(state)
+        jcs_bytes(bundle.get("final_state")) != jcs_bytes(state)
     ):
         errors.append("final state mismatch")
     return {"valid": not errors, "errors": errors, "final_state": state}

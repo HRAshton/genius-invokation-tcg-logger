@@ -37,7 +37,7 @@ class BenchmarkTests(unittest.TestCase):
 
     @staticmethod
     def bundle():
-        writer = LedgerWriter({"schema_version": 1, "match_id": "benchmark-0001",
+        writer = LedgerWriter({"schema_version": 4, "match_id": "benchmark-0001",
                                "players": [{"id": "player"}, {"id": "opponent"}]})
         writer.append(at_ms=1000, kind="round_started", payload={"round": 1})
         return writer.bundle()

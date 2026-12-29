@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 import numpy as np
 
-from gil_replay.canonical import sha256_value
+from gil_replay.canonical import proof_seal
 from gil_replay.ledger import LedgerWriter
 from gil_replay.proof import (
     _render_report,
@@ -22,7 +22,7 @@ from gil_replay.stream import BoundaryEvent, MatchRecorder
 def _bundle() -> dict:
     writer = LedgerWriter(
         {
-            "schema_version": 3,
+            "schema_version": 4,
             "match_id": "<proof-test>",
             "observer_id": "<player>",
             "players": [
@@ -234,13 +234,23 @@ class ProofTests(unittest.TestCase):
                     else:
                         altered["log"]["match_id"] = "unrelated-match"
                     altered.pop("seal")
-                    altered["seal"] = sha256_value(altered)
+                    altered["seal"] = proof_seal(altered)
                     (output / "manifest.json").write_text(json.dumps(altered), encoding="utf-8")
                     self.assertFalse(verify_proof_package(output)["valid"])
 
+    def test_unsupported_proof_version_is_rejected(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            output = Path(temporary)
+            manifest = {"format": "gil-proof-package", "version": 1}
+            manifest["seal"] = proof_seal(manifest)
+            (output / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+            result = verify_proof_package(output)
+            self.assertFalse(result["valid"])
+            self.assertTrue(any("unsupported" in error for error in result["errors"]))
+
     def test_manifest_seal_is_canonical(self) -> None:
-        manifest = {"format": "gil-proof-package", "version": 1}
-        manifest["seal"] = sha256_value(manifest)
+        manifest = {"format": "gil-proof-package", "version": 2}
+        manifest["seal"] = proof_seal(manifest)
         self.assertEqual(len(manifest["seal"]), 64)
 
     def test_manifest_paths_cannot_escape_proof_directory(self) -> None:
@@ -248,13 +258,13 @@ class ProofTests(unittest.TestCase):
             output = Path(temporary_directory)
             manifest = {
                 "format": "gil-proof-package",
-                "version": 1,
+                "version": 2,
                 "source": {},
                 "log": {"path": "../outside.gil.json", "sha256": "0" * 64},
                 "report": {"path": "report.html", "sha256": "0" * 64},
                 "frames": [],
             }
-            manifest["seal"] = sha256_value(copy.deepcopy(manifest))
+            manifest["seal"] = proof_seal(copy.deepcopy(manifest))
             (output / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
             result = verify_proof_package(output)
             self.assertFalse(result["valid"])
@@ -274,14 +284,14 @@ class ProofTests(unittest.TestCase):
                 with self.subTest(field=field):
                     manifest = {
                         "format": "gil-proof-package",
-                        "version": 1,
+                        "version": 2,
                         "log": {},
                         "report": {},
                         "frames": [],
                         "source": {},
                     }
                     manifest[field] = value
-                    manifest["seal"] = sha256_value(manifest)
+                    manifest["seal"] = proof_seal(manifest)
                     manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
                     self.assertFalse(verify_proof_package(output)["valid"])
 
@@ -300,13 +310,13 @@ class ProofTests(unittest.TestCase):
                 with self.subTest(path=path):
                     manifest = {
                         "format": "gil-proof-package",
-                        "version": 1,
+                        "version": 2,
                         "log": log,
                         "report": {"path": path, "sha256": log["sha256"]},
                         "frames": [],
                         "source": {},
                     }
-                    manifest["seal"] = sha256_value(manifest)
+                    manifest["seal"] = proof_seal(manifest)
                     (output / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
                     result = verify_proof_package(output)
                     self.assertFalse(result["valid"])

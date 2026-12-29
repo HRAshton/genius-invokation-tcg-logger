@@ -1,8 +1,8 @@
 {
   "format": "gil-replay",
-  "schema_version": 3,
+  "schema_version": 4,
   "header": {
-    "schema_version": 3,
+    "schema_version": 4,
     "match_id": "synthetic-interop",
     "players": [
       {
@@ -44,7 +44,8 @@
       "actor": null,
       "payload": {
         "index": 1,
-        "total": null
+        "total": null,
+        "inferred": true
       },
       "visibility": "public",
       "confidence": 0.75,
@@ -91,7 +92,7 @@
     }
   ],
   "final_state": {
-    "schema_version": 3,
+    "schema_version": 4,
     "match_id": "synthetic-interop",
     "round": 1,
     "phase": "finished",
@@ -100,25 +101,25 @@
     "players": {
       "player": {
         "id": "player",
-        "hand_count": 0,
-        "deck_count": 30,
+        "hand_count": null,
+        "deck_count": null,
         "dice": {},
-        "dice_total": 0,
+        "dice_total": null,
         "active_character": null,
         "characters": {},
         "combat_statuses": {},
         "summons": {},
         "supports": {},
-        "ended_round": false,
+        "ended_round": null,
         "played_cards": [],
         "visible_hand": []
       }
     },
     "battle": {
-      "index": 1,
+      "index": null,
       "total": null,
       "active": false
     }
   },
-  "seal": "6afd78d09055d407543bd3099a2afa7906f7f2dad96a67ff2a9bf28418ba1716"
+  "seal": "1ab2cca9bce835244d1344437910854830b86895a30c4e5ade9a72f21dedd642"
 }

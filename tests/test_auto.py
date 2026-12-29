@@ -10,8 +10,8 @@ from gil_replay.auto import build_auto_bundle
 class AutoLogTests(unittest.TestCase):
     def test_auto_log_uses_canonical_stream_bundle(self) -> None:
         bundle = {
-            "format": "gil-match-log",
-            "schema_version": 3,
+            "format": "gil-replay",
+            "schema_version": 4,
             "header": {"match_id": "fixture"},
             "observations": [],
             "events": [],

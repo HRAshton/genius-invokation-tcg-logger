@@ -97,9 +97,21 @@ class ReplayV4Tests(unittest.TestCase):
         with self.assertRaises(ReplayError):
             writer.append(at_ms=2, kind="cards_drawn", actor="player", payload={"count": -1})
 
-    def test_jcs_seal_and_legacy_seal_are_versioned(self):
-        legacy = json.loads((CONTRACTS / "synthetic-v3.gil.json").read_text(encoding="utf-8"))
-        self.assertTrue(verify_bundle(legacy)["valid"])
+    def test_legacy_versions_are_rejected_even_with_current_seal(self):
+        for version in (1, 2, 3, 5):
+            with self.subTest(version=version):
+                bundle = writer_v4().bundle()
+                header = bundle["header"]
+                header["schema_version"] = version
+                with self.assertRaises(ReplayError):
+                    LedgerWriter(header)
+                bundle["schema_version"] = version
+                bundle["final_state"]["schema_version"] = version
+                bundle.pop("seal")
+                bundle["seal"] = replay_seal(bundle)
+                self.assertFalse(verify_bundle(bundle)["valid"])
+
+    def test_jcs_seal_is_required(self):
         writer = writer_v4()
         writer.observe(at_ms=0, kind="numeric-vector",
                        value={"numbers": [1.0, -0.0, 1e-7, 1e20], "é": "雪"},
@@ -164,7 +176,7 @@ process.stdout.write(crypto.createHash('sha256').update(canonical(body), 'utf8')
                     lambda at_ms, _: FrameAnalysis(at_ms, {"score": 0.9}, None, 0, {})
                 )
                 analyzer.return_value.battle_detector.available = False
-                summary = run_stream_logger("fixture.mkv", root, schema_version=4,
+                summary = run_stream_logger("fixture.mkv", root,
                                             proof_reports=True,
                                             boundary_config=BoundaryConfig(enter_ms=500))
             self.assertEqual(summary["replay_schema_version"], 4)
@@ -202,7 +214,6 @@ process.stdout.write(crypto.createHash('sha256').update(canonical(body), 'utf8')
                 session_id="nullable", match_number=1, observer_id="player",
                 opponent_id="opponent", source="fixture.mkv", fps=4,
                 boundary=BoundaryEvent("match_started", 0, "tcg_field_stable", 0),
-                schema_version=4,
             )
             recorder.semantic_phase = "action"
             cards = [{"slot": 0, "visual_hash": "0000000000000000", "candidates": []}]

@@ -1,7 +1,7 @@
-"""Independent reader for GIL replay v3/v4 and proof v1/v2.
+"""Independent reader for GIL replay v4 and proof v2.
 
-No gil_replay imports, catalog, image decoder, or network access. For v4/v2,
-install rfc8785; legacy input uses only the standard library. This example
+No gil_replay imports, catalog, image decoder, or network access. Install
+rfc8785 for seal verification. This example
 checks transport integrity, not recognition accuracy or full semantic replay.
 """
 from __future__ import annotations
@@ -34,19 +34,11 @@ def read(path):
 
 def check_seal(value):
     body = {key: item for key, item in value.items() if key != "seal"}
-    jcs = (
-        (value.get("format") == "gil-replay" and value.get("schema_version") == 4)
-        or (value.get("format") == "gil-proof-package" and value.get("version") == 2)
-    )
-    if jcs:
-        try:
-            import rfc8785
-        except ImportError as error:
-            raise ValueError("Install rfc8785 to verify v4 replays or v2 proofs") from error
-        canonical = rfc8785.dumps(body)
-    else:
-        canonical = json.dumps(body, sort_keys=True, ensure_ascii=False,
-                               separators=(",", ":"), allow_nan=False).encode("utf-8")
+    try:
+        import rfc8785
+    except ImportError as error:
+        raise ValueError("Install rfc8785 to verify replay and proof seals") from error
+    canonical = rfc8785.dumps(body)
     digest = hashlib.sha256(canonical).hexdigest()
     require(value.get("seal") == digest, "Seal mismatch")
 
@@ -58,7 +50,7 @@ def file_digest(path):
 
 def read_replay(path):
     value = read(path)
-    require(value["format"] == "gil-replay" and value["schema_version"] in {3, 4},
+    require(value["format"] == "gil-replay" and value["schema_version"] == 4,
             "Unsupported replay version")
     check_seal(value)
     header, state = value["header"], value["final_state"]
@@ -80,7 +72,7 @@ def read_replay(path):
 def read_proof(root):
     root = root.resolve()
     manifest = read(root / "manifest.json")
-    require(manifest["format"] == "gil-proof-package" and manifest["version"] in {1, 2},
+    require(manifest["format"] == "gil-proof-package" and manifest["version"] == 2,
             "Unsupported proof version")
     check_seal(manifest)
     seen = {root / "manifest.json"}
@@ -98,8 +90,6 @@ def read_proof(root):
         return path
 
     replay = read_replay(check_file(manifest["log"]))
-    require(manifest["version"] == (2 if replay["schema_version"] == 4 else 1),
-            "Proof version does not match replay schema")
     require(replay["seal"] == manifest["log"]["bundle_seal"], "Log seal mismatch")
     require(replay["header"]["match_id"] == manifest["log"]["match_id"], "Match ID mismatch")
     check_file(manifest["report"])
