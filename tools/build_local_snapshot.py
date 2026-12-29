@@ -69,6 +69,9 @@ def main():
                                       indexed_entities=len(entities),
                                       source_images_retained=True))
     fetch._write_templates_atomic(root / "snapshot.templates.npz", entities)
+    manifest["visual_index"]["sha256"] = hashlib.sha256(
+        (root / "snapshot.templates.npz").read_bytes()
+    ).hexdigest()
     fetch._write_json_atomic(root / "snapshot.catalog.json", manifest)
     print(f"Built {len(cards)} cards, {len(chars)} characters, {len(entities)} visual references")
 

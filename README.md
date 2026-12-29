@@ -187,6 +187,11 @@ Do not delete it while any logger is running. Stop older logger versions
 before upgrading; the old PID-file lock protocol cannot coordinate with the
 new protocol.
 
+Visual indexes with a declared SHA-256 are verified against the bytes actually
+loaded, and array shapes, types, counts and catalog identities are checked.
+Legacy local snapshots without a digest warn rather than being treated as
+hash-verified. Rebuild them with `tools/build_local_snapshot.py`.
+
 ## Recognition benchmark
 
 Keep recordings, annotations, policies and generated output outside the
