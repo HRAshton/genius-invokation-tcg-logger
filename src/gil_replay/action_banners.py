@@ -3,7 +3,7 @@
 This identifies visible banner text and icon only. It cannot establish that
 damage, resource spending or a summon actually occurred.
 """
-from functools import lru_cache
+from functools import cache
 from pathlib import Path
 
 import cv2
@@ -19,7 +19,7 @@ LABELS = {
 }
 
 
-@lru_cache(maxsize=None)
+@cache
 def _reference(label, part):
     return cv2.imread(str(ROOT / f"{label}-{part}.png"), cv2.IMREAD_GRAYSCALE)
 

@@ -2,13 +2,11 @@ import json
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from unittest.mock import Mock, patch
 
 import numpy as np
-from PIL import Image
 
-from gil_replay.catalog import CardCatalog
 from gil_replay.boundaries import BoundaryEvent
+from gil_replay.catalog import CardCatalog
 from gil_replay.recorder import MatchRecorder
 
 

@@ -13,9 +13,9 @@ from PIL import Image
 from gil_replay.catalog import CardCatalog, CatalogError
 from gil_replay.catalog_fetch import (
     CATALOG_LOCALE,
+    CatalogFetchError,
     _artwork_features,
     _catalog_lock,
-    CatalogFetchError,
     build_catalog_from_static_payloads,
     synchronize_current_catalog,
 )
@@ -74,17 +74,21 @@ class CatalogFetchTests(unittest.TestCase):
             owner.start()
             try:
                 self.assertTrue(ready.wait(30), "Child did not acquire catalog lock")
-                with patch("gil_replay.catalog_fetch.LOCK_WAIT_SECONDS", 0.2):
-                    with self.assertRaisesRegex(CatalogFetchError, "Timed out"):
-                        with _catalog_lock(destination):
-                            self.fail("Two catalog writers acquired the same lock")
+                with (
+                    patch("gil_replay.catalog_fetch.LOCK_WAIT_SECONDS", 0.2),
+                    self.assertRaisesRegex(CatalogFetchError, "Timed out"),
+                    _catalog_lock(destination),
+                ):
+                    self.fail("Two catalog writers acquired the same lock")
                 self.assertTrue(owner.is_alive(), "Lock acquisition killed the active writer")
                 owner.terminate()
                 owner.join(10)
                 self.assertFalse(owner.is_alive())
-                with patch("gil_replay.catalog_fetch.LOCK_WAIT_SECONDS", 1):
-                    with _catalog_lock(destination):
-                        pass
+                with (
+                    patch("gil_replay.catalog_fetch.LOCK_WAIT_SECONDS", 1),
+                    _catalog_lock(destination),
+                ):
+                    pass
                 self.assertTrue(destination.with_suffix(".json.lock.v2").exists())
             finally:
                 if owner.is_alive():
@@ -119,9 +123,11 @@ class CatalogFetchTests(unittest.TestCase):
                         CatalogError("feature failed")
                     ),
                 )
-            with patch("gil_replay.catalog_fetch.LOCK_WAIT_SECONDS", 0.2):
-                with _catalog_lock(destination):
-                    pass
+            with (
+                patch("gil_replay.catalog_fetch.LOCK_WAIT_SECONDS", 0.2),
+                _catalog_lock(destination),
+            ):
+                pass
             self.assertEqual(destination.read_text(encoding="utf-8"), "last-valid-cache")
 
     def test_shared_skill_ids_are_merged_across_character_variants(self) -> None:

@@ -1,11 +1,15 @@
 import unittest
 from pathlib import Path
+
 import numpy as np
 from PIL import Image
-from gil_replay import phone_widgets as w, phone_screens as s, card_vision as c
-from gil_replay.field_stream import observe_field, transition
-from gil_replay.field_objects import Zone, observe_zones, stable_observations
+
+from gil_replay import card_vision as c
+from gil_replay import phone_screens as s
+from gil_replay import phone_widgets as w
 from gil_replay.deck_vision import read_count
+from gil_replay.field_objects import Zone, observe_zones, stable_observations
+from gil_replay.field_stream import observe_field, transition
 
 ROOT=Path(__file__).parent/"fixtures"/"migration"
 def frame(name):

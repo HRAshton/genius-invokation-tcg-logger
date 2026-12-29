@@ -4,9 +4,9 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from gil_replay.boundaries import BoundaryEvent
+from gil_replay.cli import main
 from gil_replay.journal import JournalError, recover_journal
 from gil_replay.recorder import MatchRecorder
-from gil_replay.cli import main
 
 
 class JournalRecoveryTests(unittest.TestCase):

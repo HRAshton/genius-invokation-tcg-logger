@@ -2,12 +2,11 @@ import unittest
 from pathlib import Path
 
 import numpy as np
-from PIL import Image
-from gil_replay.local_catalog import rgb_templates
-from gil_replay.preview_roster import selection_roster, selection_detail, selected_slot
-
-
 from catalog_fixtures import require_snapshot_files
+from PIL import Image
+
+from gil_replay.local_catalog import rgb_templates
+from gil_replay.preview_roster import selected_slot, selection_detail, selection_roster
 
 
 class CatalogSelectionTest(unittest.TestCase):

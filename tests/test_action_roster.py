@@ -3,12 +3,10 @@ from pathlib import Path
 from unittest.mock import patch
 
 import cv2
+from catalog_fixtures import require_snapshot_files
 
 from gil_replay.local_catalog import rgb_templates
 from gil_replay.preview_roster import action_roster
-
-
-from catalog_fixtures import require_snapshot_files
 
 
 class ActionRosterTests(unittest.TestCase):
@@ -23,6 +21,7 @@ class ActionRosterTests(unittest.TestCase):
 
     def test_only_confirmed_defeated_slots_may_remain_unknown(self):
         import numpy as np
+
         from gil_replay import preview_roster
         frame=np.zeros((360,772,3),dtype=np.uint8)
         ranks=[dict(key=1101),None,dict(key=2301)]

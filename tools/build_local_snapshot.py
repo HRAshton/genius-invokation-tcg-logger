@@ -1,7 +1,7 @@
 """Build GIL's normalized manifest and visual index from the local snapshot."""
 import hashlib
-from pathlib import Path
 import sys
+from pathlib import Path
 
 import cv2
 
@@ -9,7 +9,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from gil_replay import catalog_fetch as fetch
 from gil_replay.catalog_adapter import _cost
 from gil_replay.local_catalog import (
-    action_rows, bgr_templates, character_rows, provenance, snapshot_directory,
+    action_rows,
+    bgr_templates,
+    character_rows,
+    provenance,
+    snapshot_directory,
 )
 
 

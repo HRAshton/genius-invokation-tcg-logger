@@ -5,7 +5,7 @@ device access; this module only evaluates evidence.
 """
 from __future__ import annotations
 
-from typing import Mapping
+from collections.abc import Mapping
 
 import cv2
 import numpy as np

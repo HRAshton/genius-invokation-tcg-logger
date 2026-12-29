@@ -6,6 +6,7 @@ conservative and requires confirmation on other opponents and resolutions.
 import base64
 from functools import lru_cache
 from pathlib import Path
+
 import cv2
 import numpy as np
 
@@ -61,7 +62,7 @@ def templates():
     extra = []
     if strip is not None and strip.size % (15 * 19) == 0:
         labels = list(range(1, 13)) + [5, 10, 9, 3, 7, 6, 2, 8, 4, 1]
-        extra = [(n, t) for n, t in zip(labels, strip.reshape(-1, 15, 19))
+        extra = [(n, t) for n, t in zip(labels, strip.reshape(-1, 15, 19), strict=False)
                  if n not in (1, 2, 3, 4, 6)]
     # Opponent-side glyphs calibrated independently of allied HP.
     for label in (2, 3, 6, 11, 12):
@@ -306,7 +307,7 @@ def observe(frame):
     strong = [s is not None and s['hp'] is not None and s['target'] is not None
               and s['confidence'] >= .80 for s in badges]
     slots = [badge if ok else four_slot(gray, x)
-             for x, badge, ok in zip(FOUR_HP_X, badges, strong)]
+             for x, badge, ok in zip(FOUR_HP_X, badges, strong, strict=False)]
     complete = all(s['hp'] is not None and s['target'] is not None
                    and s['confidence'] >= .80 for s in slots)
     if four_geometry(gray) or complete:
@@ -320,7 +321,7 @@ def observe(frame):
     # Defeated characters stay in place. Count only surviving cards, in order.
     out = [knockout(frame, x) for x in (307, 386, 464)]
     if any(out):
-        live = [slot(gray, x) for x, dead in zip((280, 358, 437), out) if not dead]
+        live = [slot(gray, x) for x, dead in zip((280, 358, 437), out, strict=False) if not dead]
         if not live or any(s is None for s in live):
             return unknown
         targets = [i for i, s in enumerate(live) if s["target"] is True]

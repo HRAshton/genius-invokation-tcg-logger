@@ -3,8 +3,8 @@ from __future__ import annotations
 import hashlib
 import warnings
 from collections import OrderedDict
-from io import BytesIO
 from dataclasses import dataclass
+from io import BytesIO
 from typing import Any
 
 import numpy as np

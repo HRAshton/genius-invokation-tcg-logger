@@ -21,7 +21,7 @@ class VideoEnergyTests(unittest.TestCase):
         }
         for name, values in cases.items():
             image = cv2.cvtColor(cv2.imread(str(FIXTURES / f"{name}.png")), cv2.COLOR_BGR2RGB)
-            for x, (y, expected) in zip((338, 415, 493), values):
+            for x, (y, expected) in zip((338, 415, 493), values, strict=False):
                 with self.subTest(name=name, x=x):
                     result = read_energy(image, [(x, y), (x, y+12)])
                     self.assertEqual(result["energy"], expected, result)

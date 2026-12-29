@@ -6,7 +6,6 @@ from PIL import Image
 
 from gil_replay.phone_enemy import observe
 
-
 FIXTURES = Path(__file__).parent / "fixtures"
 
 
@@ -134,7 +133,7 @@ class PhoneEnemyRecordedTests(unittest.TestCase):
 
 
     def test_oceanid_board_requires_header_portrait_and_badge(self):
-        from gil_replay.phone_enemy import oceanid_reference, oceanid_observation
+        from gil_replay.phone_enemy import oceanid_observation, oceanid_reference
         frame = oceanid_reference().copy()
         result = observe(frame)
         assert result == dict(foe=[45], enemy_target=0, count=1,
@@ -149,8 +148,8 @@ class PhoneEnemyRecordedTests(unittest.TestCase):
 
 
     def test_oceanid_second_live_frame_with_animated_portrait(self):
-        from gil_replay.phone_enemy import oceanid_reference
         from pathlib import Path
+
         path=Path(__file__).resolve().parents[1]/'src/gil_replay/assets/phone/oceanid-board-alt.png'
         frame=np.array(Image.open(path).convert('RGB'))
         assert observe(frame)['foe'] == [45]
@@ -167,6 +166,7 @@ class PhoneEnemyRecordedTests(unittest.TestCase):
 
     def test_oceanid_active_glow_and_forty_hp(self):
         import cv2
+
         from gil_replay.phone_enemy import oceanid_observation
         path = (Path(__file__).resolve().parents[1] /
                 'src/gil_replay/assets/phone/oceanid-board-40.png')
@@ -179,6 +179,7 @@ class PhoneEnemyRecordedTests(unittest.TestCase):
 
     def test_single_badge_requires_card_rims_and_keeps_unknown_hp(self):
         from unittest.mock import patch
+
         from gil_replay import phone_enemy as enemy
         blank=np.zeros((360,772,3),dtype=np.uint8)
         crop=np.array(Image.open(FIXTURES/'phone-enemy-single-unreadable-crop.png').convert('RGB'))

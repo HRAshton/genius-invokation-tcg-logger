@@ -3,8 +3,14 @@ from pathlib import Path
 
 import numpy as np
 from PIL import Image
-from gil_replay.encounter_ui import (classify, world_prince, prince_dialogue,
-                                     prince_options, tavern_kenki)
+
+from gil_replay.encounter_ui import (
+    classify,
+    prince_dialogue,
+    prince_options,
+    tavern_kenki,
+    world_prince,
+)
 
 
 class WorldPrinceTest(unittest.TestCase):

@@ -3,8 +3,8 @@ from pathlib import Path
 
 import numpy as np
 from PIL import Image
-from gil_replay.encounter_ui import classify, observe, surrender_screen
 
+from gil_replay.encounter_ui import classify, observe, surrender_screen
 
 FIXTURES = Path(__file__).parent / "fixtures" / "encounter"
 

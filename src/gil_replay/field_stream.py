@@ -1,10 +1,9 @@
 """Read-only observations and conservative before/after evidence for MCP consumers."""
-from dataclasses import dataclass
-from typing import Any
-import numpy as np
-from . import phone_widgets as w, phone_screens as s
-from .live_table import observe_phone_dice, observe_active_slot
+from . import phone_screens as s
+from . import phone_widgets as w
+from .live_table import observe_active_slot, observe_phone_dice
 from .phone_enemy import observe as enemy_observe
+
 
 def observe_field(frame, *, centers=(307,386,465), roster=(), hp_x=(280,358,437),
                   energy_x=(338,415,493), capacities=(), roster_art=(), zones=()):
@@ -25,16 +24,21 @@ def observe_field(frame, *, centers=(307,386,465), roster=(), hp_x=(280,358,437)
               for r in objects if r["state"]!="empty"]
     if objects and all(r["state"]!="unknown" for r in objects):
         unknown.pop("field_objects",None)
-        if requests: unknown["object_identity"]="inspection_required"
+        if requests:
+            unknown["object_identity"]="inspection_required"
     if not zones and (bound or w.turn_indicator(frame)):
         from .phone_objects import attach, observe_objects
         detail = dict(unknown=unknown)
         attach(dict(unresolved=[], field_observation=detail), observe_objects(frame))
         objects, requests = detail['field_objects'], detail['inspection_requests']
-    if not bound: unknown["roster"]="art_unverified"
-    if slot is None: unknown["active"]="ambiguous_or_unbound"
-    if not dice["verified"]: unknown["dice"]="ambiguous_slots"
-    if status is None: unknown["status"]="geometry_or_capacity_unverified"
+    if not bound:
+        unknown["roster"]="art_unverified"
+    if slot is None:
+        unknown["active"]="ambiguous_or_unbound"
+    if not dice["verified"]:
+        unknown["dice"]="ambiguous_slots"
+    if status is None:
+        unknown["status"]="geometry_or_capacity_unverified"
     return dict(schema="gil.field.v2",verified=bool(bound and slot is not None and dice["verified"]),
                 roster=list(roster) if bound else [],active_slot=slot,
                 active_id=roster[slot] if slot is not None else None,

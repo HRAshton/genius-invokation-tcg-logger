@@ -1,8 +1,11 @@
 """Phone screen and reference observations. Positive matches require calibrated regions."""
-from functools import lru_cache
 import json
+from functools import lru_cache
+
 import numpy as np
-from .phone_widgets import ASSETS, correlation, gray, valid, same_region, turn_indicator
+
+from .phone_widgets import ASSETS, correlation, gray, same_region, valid
+
 
 @lru_cache(maxsize=1)
 def regions():
@@ -12,7 +15,8 @@ def regions():
                       if f"{name}_{i}" in archive] for name,boxes in spec.items()}
 
 def reference_visible(frame,name,threshold=.93):
-    if not valid(frame): return False
+    if not valid(frame):
+        return False
     refs=regions().get(name,[])
     return bool(refs and all(correlation(gray(frame[y:y+h,x:x+w]),ref)>threshold
                              for (x,y,w,h),ref in refs))
@@ -64,7 +68,8 @@ def prebattle_controls(frame):
 
 def opponent_preview_header(frame):
     """The opponent-preview modal header and close control are independent of art."""
-    if not valid(frame): return False
+    if not valid(frame):
+        return False
     refs = regions().get("opponent-preview20", [])[:2]
     return len(refs) == 2 and all(
         correlation(gray(frame[y:y+h,x:x+w]), ref) > .93
@@ -121,43 +126,51 @@ def preview_art_agrees(first, second, centers):
 
 
 def deck_phase(frame):
-    if prebattle_controls(frame): return "prebattle"
+    if prebattle_controls(frame):
+        return "prebattle"
     for name,phase in (("deck-invalid20","invalid_deck"),("deck-selector20","deck_selector"),
                        ("prebattle20","prebattle"),("prebattle-scout20","prebattle")):
-        if reference_visible(frame,name): return phase
+        if reference_visible(frame,name):
+            return phase
     return None
 
 def selection(frame):
     if reference_visible(frame,"selection-new20",.90):
         return dict(phase="selection",living_slots=[0,1,2])
-    if not valid(frame): return None
+    if not valid(frame):
+        return None
     refs=regions().get("selection-opening-field",[])
-    if len(refs)!=4 or correlation(gray(frame)[260:288,610:732],refs[0][1])<=.93: return None
+    if len(refs)!=4 or correlation(gray(frame)[260:288,610:732],refs[0][1])<=.93:
+        return None
     portraits=[correlation(gray(frame)[y:y+h,x:x+w],ref) for (x,y,w,h),ref in refs[1:]]
-    if sum(v>.60 for v in portraits)<2: return None
+    if sum(v>.60 for v in portraits)<2:
+        return None
     ref=regions()["selection-forced-reference"][0][1]
     living=[]
-    for i,(x,score) in enumerate(zip((307,386,465),portraits)):
+    for i,(x,score) in enumerate(zip((307,386,465),portraits, strict=False)):
         if correlation(gray(frame)[240:291,x-20:x+21],ref)<=.70 and score>.60:
             living.append(i)
     return dict(phase="selection",living_slots=living)
 
 def same_hand(a,b):
-    if not valid(a) or not valid(b): return False
+    if not valid(a) or not valid(b):
+        return False
     return all(same_region(a,b,(x-24,145,48,66))>=.90 for x in (165,275,386,495,605))
 
 def match_roster_art(frame,art,centers):
     """Verify supplied roster crops against the current field."""
-    if not valid(frame) or len(art)!=len(centers) or not art: return False
+    if not valid(frame) or len(art)!=len(centers) or not art:
+        return False
     from .phone_widgets import defeated
-    if any(not 0<=x-22 or x+22>772 or ref.shape!=(70,40,3)
-           for ref,x in zip(art,centers)): return False
+    if any(not x-22 >= 0 or x+22>772 or ref.shape!=(70,40,3)
+           for ref,x in zip(art,centers, strict=False)):
+        return False
     matches=[correlation(frame[190:322,x-22:x+22],ref)>.68
-             for ref,x in zip(art,centers)]
+             for ref,x in zip(art,centers, strict=False)]
     # A defeated portrait is replaced by a verified knockout emblem. At least
     # one surviving portrait must still bind the field to the saved roster.
     return any(matches) and all(ok or defeated(frame,x) is True
-                                for ok,x in zip(matches,centers))
+                                for ok,x in zip(matches,centers, strict=False))
 
 def four_preview(frame, reference):
     """Require all four portrait interiors and the panel title."""
@@ -167,7 +180,8 @@ def four_preview(frame, reference):
     return all(same_region(frame, reference, box) > .94 for box in boxes)
 
 def preview_portraits(frame,faces,centers=(305,386,467), *, allow_catalog_duplicates=False):
-    if not valid(frame) or len(faces)<2: return [dict(id=None,reason="references_unknown") for _ in centers]
+    if not valid(frame) or len(faces)<2:
+        return [dict(id=None,reason="references_unknown") for _ in centers]
     from .live_screens import repeated_portrait_slots
     repeated = repeated_portrait_slots([frame[126:202, x-25:x+25] for x in centers])
     rows=[]
@@ -180,7 +194,8 @@ def preview_portraits(frame,faces,centers=(305,386,467), *, allow_catalog_duplic
         import cv2
         for cid,face in faces.items():
             ref=cv2.resize(face,(70,118))[5:113,4:66].astype(np.float32)
-            if ref.shape==sample.shape: scores.append((float(np.abs(sample-ref).mean()),cid))
+            if ref.shape==sample.shape:
+                scores.append((float(np.abs(sample-ref).mean()),cid))
         scores.sort()
         if len(scores)<2 or scores[0][0]>28 or scores[1][0]-scores[0][0]<12:
             rows.append(dict(id=None,reason="ambiguous_art"))
@@ -200,15 +215,19 @@ def preview_portraits(frame,faces,centers=(305,386,467), *, allow_catalog_duplic
 
 def calibrated_regions_match(frame,regions):
     """Check caller-calibrated UI anchors, including color error."""
-    if not valid(frame) or not regions: return False
+    if not valid(frame) or not regions:
+        return False
     for (x,y,w,h),ref in regions:
         part=frame[y:y+h,x:x+w]
-        if part.shape!=ref.shape or ref.std()<8 or correlation(part,ref)<.95: return False
-        if np.abs(part.astype(np.float32)-ref.astype(np.float32)).mean()>15: return False
+        if part.shape!=ref.shape or ref.std()<8 or correlation(part,ref)<.95:
+            return False
+        if np.abs(part.astype(np.float32)-ref.astype(np.float32)).mean()>15:
+            return False
     return True
 
 def compare_frames(a,b):
-    if not valid(a) or not valid(b): return False
+    if not valid(a) or not valid(b):
+        return False
     d=np.abs(a.astype(np.int16)-b.astype(np.int16)).max(2)>48
     return bool(d.mean()<.115 and all(d[y:y+h,x:x+w].mean()<.22 for x,y,w,h in
                                       ((555,296,160,25),(700,80,32,155),(275,195,210,95))))
@@ -220,6 +239,7 @@ def compare_frames(a,b):
 def equipment_confirmation(frame, reference, target):
     """Check an equip dialog and the selected character against a known layout."""
     import cv2
+
     from .phone_widgets import same_region, valid
     if not valid(frame) or not valid(reference) or target not in (0,1,2):
         return False
