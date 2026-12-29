@@ -300,6 +300,34 @@ benchmarks against those pinned inputs on the target hardware, with and
 without proofs, and retain the reports locally. Do not infer acceptance
 thresholds from the synthetic smoke test.
 
+The runtime match count includes recordings that started and were saved.
+An input ending or an interruption produces an incomplete replay with a
+`recording_ended` event and an `incomplete` phase. It does not establish
+a match result. An observed result screen or a debounced absence of the TCG
+field ends the match. The latter is an inferred boundary and may lack a winner.
+Journal recovery distinguishes a sealed incomplete recording from an unsealed
+prefix.
+
+### Local CPU profiling
+
+On Windows, Python 3.12, an 8-logical-CPU Intel machine, a 12-second
+772×360 montage of existing test fixtures decoded at 4 FPS took 23.45 s
+median before the crop optimization and 4.61 s median afterward at
+4 analysis FPS, with three runs each. The optimized proof-enabled median
+was 5.79 s. These are offline measurements, excluding FFmpeg resource usage
+from Python RSS and CPU figures. The montage is not an annotated match.
+In a separate single-run comparison, 1, 2 and 4 analysis FPS took 2.64,
+4.03 and 7.02 s respectively. The 1 FPS run missed all five dice-pool observations
+seen at 4 FPS, and the 2 FPS run produced four. Keep the 4 FPS default
+until annotated recordings establish an acceptable accuracy trade-off.
+
+For 972 fixture crops, OpenCV grayscale conversion followed by the existing
+Pillow bilinear resize reduced descriptor time by approximately 4.2×.
+No tested template threshold crossings were observed. This does not establish
+gameplay accuracy. The profiling machine reported zero CUDA devices.
+GPU or local-model inference remains a future experiment requiring an
+end-to-end comparison on annotated data and the target hardware.
+
 ## Portable replay and proof contracts
 
 Replay v4 and proof v2 are the only supported replay and proof contracts.
@@ -408,6 +436,10 @@ be cleared. The release preflight is:
 ```bash
 python tools/check_assets.py --require-approved
 ```
+
+Run the runtime dependency audit with `--release` against the pinned
+requirements file produced by the validation workflow. This blocks all
+advisories, including prototype exceptions.
 
 The external catalog cache, private recordings, and generated proof
 packages remain outside release artifacts. The inventory covers tracked

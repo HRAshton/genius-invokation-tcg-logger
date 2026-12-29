@@ -110,8 +110,8 @@ def iter_stream_frames(
                     data = pending.get(timeout=inactivity_timeout)
                 except queue.Empty as error:
                     raise TimeoutError("No complete frame received before inactivity timeout") from error
-                if isinstance(data, BaseException):
-                    raise data
+            if isinstance(data, BaseException):
+                raise data
             if not data:
                 break
             if len(data) != frame_size:
