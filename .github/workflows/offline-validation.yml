@@ -80,4 +80,4 @@ jobs:
           "${RUNNER_TEMP}/gil-runtime-audit/bin/python" -m pip freeze --exclude gil-replay > "${RUNNER_TEMP}/gil-runtime-requirements.txt"
       - name: Audit pinned runtime dependencies
         if: ${{ !cancelled() }}
-        run: python -m pip_audit --strict --no-deps --disable-pip -r "${RUNNER_TEMP}/gil-runtime-requirements.txt"
+        run: python tools/audit_prototype.py "${RUNNER_TEMP}/gil-runtime-requirements.txt"

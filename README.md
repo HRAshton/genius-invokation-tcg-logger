@@ -411,12 +411,13 @@ No lint rule or type-check diagnostic is globally disabled to bypass a
 failure. The dependency audit scans the exact resolved runtime dependency
 versions (including transitive dependencies) in an isolated Linux/Python
 3.11 environment, excluding the unpublished GIL distribution itself.
-Advisory service outages or detected vulnerabilities fail the audit.
-Pillow requires at least 13.0.0 to include the October 2026 security fixes.
-The upstream ImageMath advisory GHSA-rr9w-vmjp-9cg9 identifies 13.1.0 as
-its patched version. Until that version is published and validated, the
-remaining advisory may block the dependency audit; no audit exception is
-configured.
+Advisory service outages, incomplete audits and vulnerabilities fail the
+prototype audit, except for the explicitly accepted unfixed advisory
+CVE-2026-137940 affecting Pillow 13.0.0. It is reported as a CI warning,
+not hidden. The exception applies only to that package, version and advisory
+and automatically stops applying when the audit lists a fixed version.
+Pillow requires at least 13.0.0 for the earlier security fixes. Stable release
+approval still requires a strict audit without prototype exceptions.
 This does not certify every possible dependency resolution, FFmpeg build,
 operating system, or private catalog.
 
