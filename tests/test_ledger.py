@@ -169,6 +169,25 @@ class LedgerTests(unittest.TestCase):
         self.assertFalse(verification["valid"])
         self.assertTrue(any("mismatch" in error for error in verification["errors"]))
 
+    def test_invalid_initial_state_is_rejected(self) -> None:
+        for case in ("duplicate_player", "duplicate_character", "unknown_active",
+                     "negative_hand", "negative_hp"):
+            with self.subTest(case=case):
+                value = header()
+                player = value["players"][0]
+                if case == "duplicate_player":
+                    value["players"].append(copy.deepcopy(player))
+                elif case == "duplicate_character":
+                    player["characters"].append(copy.deepcopy(player["characters"][0]))
+                elif case == "unknown_active":
+                    player["active_character"] = "missing"
+                elif case == "negative_hand":
+                    player["hand_count"] = -1
+                else:
+                    player["characters"][0]["max_hp"] = -1
+                with self.assertRaises(ReplayError):
+                    LedgerWriter(value)
+
     def test_verifier_rejects_malformed_bundle_shapes(self) -> None:
         for key, value in (
             ("header", []),
