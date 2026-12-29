@@ -245,6 +245,32 @@ def phase_segment(
 
 
 class MatchContextTests(unittest.TestCase):
+    def test_failed_atomic_publish_preserves_existing_log(self) -> None:
+        with TemporaryDirectory() as temporary:
+            directory = Path(temporary)
+            recorder = MatchRecorder(
+                output_directory=directory,
+                journal_path=directory / "session.ndjson",
+                session_id="atomic",
+                match_number=1,
+                observer_id="player",
+                opponent_id="opponent",
+                source="fixture.mkv",
+                fps=4.0,
+                boundary=BoundaryEvent("match_started", 0, "tcg_field_stable", 0),
+            )
+            destination = directory / f"{recorder.match_id}.gil.json"
+            destination.write_bytes(b"previous log")
+            with (
+                patch("gil_replay.atomic_files.Path.replace", side_effect=OSError("publish failed")),
+                self.assertRaisesRegex(OSError, "publish failed"),
+            ):
+                recorder.end(BoundaryEvent("match_ended", 1000, "source_ended", 1000))
+            self.assertEqual(destination.read_bytes(), b"previous log")
+            self.assertEqual(list(directory.glob(".*.tmp")), [])
+            journal = recorder.journal_path.read_text(encoding="utf-8")
+            self.assertNotIn('"record":"match_saved"', journal)
+
     def test_card_resolution_followup_is_not_a_second_card_action(self) -> None:
         with TemporaryDirectory(dir=Path(__file__).parent) as temporary:
             directory = Path(temporary)
