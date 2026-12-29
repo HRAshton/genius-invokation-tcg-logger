@@ -233,6 +233,49 @@ undefined required metric fails. Integrity and final-state checks always
 gate acceptance. Without a policy, all annotated expectations must match.
 The command exits nonzero on a failed gate.
 
+## Runtime benchmark
+
+Use a local uninterrupted or multi-match recording with an independently
+checked match count and SHA-256. Run separate measurements with and without
+proof generation:
+
+```bash
+gil-logger benchmark-runtime /path/to/recording.mkv \
+  --source-sha256 ACTUAL_SHA256 --expected-matches 2 \
+  --catalog /path/to/snapshot.catalog.json \
+  --repeats 3 --analysis-fps 4 --proof \
+  --out artifacts/runtime-run --policy /path/to/runtime-policy.json
+```
+
+Each repeat launches a new Python logger process, uses the same pinned inputs
+and runs without real-time throttling. The report includes every repeat and
+min/median/max, analyzed frames, media and elapsed seconds, processing FPS,
+real-time factor, Python process peak RSS and CPU time, retained output bytes,
+and input/environment provenance. FFmpeg child memory and CPU are not included
+in the Python resource metrics. Use a separate OS-level measurement for total
+process-tree resource consumption.
+
+An optional JSON policy uses schema version 1, for example:
+
+```json
+{"schema_version": 1, "limits": {
+  "min_processing_realtime_factor": 1.0,
+  "min_media_seconds": 600,
+  "max_peak_rss_bytes": 1073741824
+}}
+```
+
+These are illustrative thresholds, not validated release requirements.
+Additional supported limits: `min_effective_processing_fps`,
+`max_elapsed_seconds`, `max_cpu_seconds`, `max_output_bytes`. Every repeat
+must pass each supplied limit, reach EOF, analyze frames, produce the expected
+match count and verify all generated logs and requested proof packages.
+Missing required measurements fail. A failing run still produces a report
+and the command returns a nonzero exit code. Keep reports and diagnostic
+worker logs private; they may include local filenames. Run on the target
+hardware with a long recording to measure sustained performance. This
+offline runner is not a live-capture latency test.
+
 ## Tests
 
 ```bash

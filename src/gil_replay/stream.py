@@ -113,6 +113,7 @@ def run_stream_logger(
     last_at_ms = 0
     last_frame: np.ndarray | None = None
     analyzed_frame_count = 0
+    termination = "eof"
 
     def save_end(
         boundary: BoundaryEvent,
@@ -222,6 +223,7 @@ def run_stream_logger(
                     analysis.action_hand_count,
                 )
     except KeyboardInterrupt:
+        termination = "interrupted"
         if recorder is not None:
             save_end(
                 BoundaryEvent("match_ended", last_at_ms, "interrupted", last_at_ms),
@@ -243,6 +245,7 @@ def run_stream_logger(
     media_seconds = last_at_ms / 1000.0
     summary = {
         "session_id": session_id,
+        "termination": termination,
         "source": _safe_source_label(source),
         "analysis_fps": fps,
         "analyzed_frame_count": analyzed_frame_count,
