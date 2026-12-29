@@ -1,9 +1,22 @@
 import json
+import shutil
+import subprocess
+import sys
 import unittest
 from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
+
+import numpy as np
 
 from gil_replay.canonical import jcs_bytes, replay_seal, sha256_value
 from gil_replay.ledger import LedgerWriter, verify_bundle
+from gil_replay.boundaries import BoundaryConfig, BoundaryEvent
+from gil_replay.analysis import FrameAnalysis
+from gil_replay.journal import recover_journal
+from gil_replay.proof import verify_proof_package
+from gil_replay.recorder import MatchRecorder
+from gil_replay.stream import run_stream_logger
 from gil_replay.state import ReplayError
 
 CONTRACTS = Path(__file__).resolve().parents[1] / "src" / "gil_replay" / "contracts"
@@ -111,3 +124,94 @@ class ReplayV4Tests(unittest.TestCase):
         schema = json.loads((CONTRACTS / "replay-v4.schema.json").read_text(encoding="utf-8"))
         Draft202012Validator.check_schema(schema)
         Draft202012Validator(schema).validate(writer_v4().bundle())
+
+
+    @unittest.skipUnless(shutil.which("node"), "Node.js required for independent JCS check")
+    def test_node_canonicalizes_v4_replay_to_the_same_seal(self):
+        # Recursive string assembly avoids JS integer-key insertion ordering.
+        # JS string sort uses UTF-16 code units, as RFC 8785 requires.
+        script = """
+const fs = require('node:fs');
+const crypto = require('node:crypto');
+const canonical = v => v === null || typeof v !== 'object'
+  ? JSON.stringify(v)
+  : Array.isArray(v)
+    ? '[' + v.map(canonical).join(',') + ']'
+    : '{' + Object.keys(v).sort().map(k => JSON.stringify(k) + ':' + canonical(v[k])).join(',') + '}';
+const body = JSON.parse(fs.readFileSync(0, 'utf8'));
+delete body.seal;
+process.stdout.write(crypto.createHash('sha256').update(canonical(body), 'utf8').digest('hex'));
+"""
+        writer = writer_v4()
+        writer.observe(at_ms=0, kind="conformance", detector="test", confidence=1,
+                       value={"\U0001f600": [1.0, -0.0, 1e-7, 1e20], "\ue000": "雪",
+                              "2": {"10": True, "1": None}})
+        bundle = writer.bundle()
+        result = subprocess.run(["node", "-e", script], input=json.dumps(bundle),
+                                capture_output=True, text=True, check=True)
+        self.assertEqual(result.stdout, bundle["seal"])
+
+    def test_v4_stream_journal_and_proof_round_trip(self):
+        with TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            frame = np.zeros((90, 160, 3), dtype=np.uint8)
+            frames = ((at_ms, frame) for at_ms in (0, 500, 1000, 1500))
+            with (
+                patch("gil_replay.stream.iter_stream_frames", return_value=frames),
+                patch("gil_replay.stream.StreamFrameAnalyzer") as analyzer,
+            ):
+                analyzer.return_value.analyze.side_effect = (
+                    lambda at_ms, _: FrameAnalysis(at_ms, {"score": 0.9}, None, 0, {})
+                )
+                analyzer.return_value.battle_detector.available = False
+                summary = run_stream_logger("fixture.mkv", root, schema_version=4,
+                                            proof_reports=True,
+                                            boundary_config=BoundaryConfig(enter_ms=500))
+            self.assertEqual(summary["replay_schema_version"], 4)
+            self.assertEqual(summary["proof_failures"], [])
+            self.assertEqual(len(summary["matches"]), 1)
+            path = Path(summary["matches"][0])
+            bundle = json.loads(path.read_text(encoding="utf-8"))
+            self.assertEqual(bundle["schema_version"], 4)
+            self.assertIsNone(bundle["final_state"]["players"]["player"]["hand_count"])
+            self.assertIsNone(bundle["final_state"]["battle"]["index"])
+            self.assertTrue(verify_bundle(bundle)["valid"])
+            recovered = recover_journal(Path(summary["journal"]))
+            self.assertEqual(recovered["matches"][0]["bundle"], bundle)
+            proof_path = Path(summary["proof_reports"][0]).parent
+            verification = verify_proof_package(proof_path)
+            self.assertTrue(verification["valid"], verification["errors"])
+            self.assertEqual(verification["manifest"]["version"], 2)
+            try:
+                from jsonschema import Draft202012Validator
+            except ImportError:
+                pass
+            else:
+                schema = json.loads((CONTRACTS / "proof-v2.schema.json").read_text(encoding="utf-8"))
+                Draft202012Validator(schema).validate(verification["manifest"])
+            consumer = CONTRACTS.parents[2] / "tools" / "read_replay.py"
+            result = subprocess.run([sys.executable, "-I", str(consumer), str(proof_path)],
+                                    capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_recorder_does_not_infer_draws_from_unknown_hand_or_deck(self):
+        with TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            recorder = MatchRecorder(
+                output_directory=root, journal_path=root / "session.ndjson",
+                session_id="nullable", match_number=1, observer_id="player",
+                opponent_id="opponent", source="fixture.mkv", fps=4,
+                boundary=BoundaryEvent("match_started", 0, "tcg_field_stable", 0),
+                schema_version=4,
+            )
+            recorder.semantic_phase = "action"
+            cards = [{"slot": 0, "visual_hash": "0000000000000000", "candidates": []}]
+            geometry = {"count": 1, "confidence": 0.96, "edge_positions": [0.4, 0.5]}
+            recorder.record_action_hand(1000, cards, count_observation=geometry)
+            recorder.record_action_hand(1500, cards, count_observation=geometry)
+            player = recorder.writer.state["players"]["player"]
+            self.assertEqual(player["hand_count"], 1)
+            self.assertIsNone(player["deck_count"])
+            self.assertFalse(any(e["kind"] == "cards_drawn" for e in recorder.writer.events))
+            path = recorder.end(BoundaryEvent("match_ended", 2000, "source_ended", 2000))
+            self.assertTrue(verify_bundle(json.loads(path.read_text(encoding="utf-8")))["valid"])

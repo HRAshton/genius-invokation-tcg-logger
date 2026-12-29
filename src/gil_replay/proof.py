@@ -10,7 +10,7 @@ from datetime import UTC, datetime
 from pathlib import Path, PurePosixPath, PureWindowsPath
 from typing import Any
 
-from .canonical import sha256_value, strict_json_loads
+from .canonical import proof_seal, strict_json_loads
 from .ledger import verify_bundle
 from .media import extract_frame, probe_video
 
@@ -37,6 +37,8 @@ PROOF_EVENT_KINDS = frozenset(
         "damage",
         "healing",
         "energy_changed",
+        "character_state_observed",
+        "player_counts_observed",
         "dice_spent",
         "dice_generated",
         "status_added",
@@ -436,7 +438,7 @@ def _finalize_proof_package(
 
     manifest = {
         "format": "gil-proof-package",
-        "version": 1,
+        "version": 2 if bundle["schema_version"] == 4 else 1,
         "created_at": datetime.now(UTC).isoformat(),
         "redacted": redacted,
         "source": source,
@@ -449,7 +451,7 @@ def _finalize_proof_package(
         "report": {"path": "report.html", "sha256": file_sha256(report_path)},
         "frames": frame_records,
     }
-    manifest["seal"] = sha256_value(manifest)
+    manifest["seal"] = proof_seal(manifest)
     (output / "manifest.json").write_text(
         json.dumps(manifest, ensure_ascii=False, indent=2) + "\n",
         encoding="utf-8",
@@ -638,12 +640,13 @@ def verify_proof_package(output: Path, video_path: Path | None = None) -> dict[s
         manifest = strict_json_loads(manifest_path.read_text(encoding="utf-8"))
         if not isinstance(manifest, dict):
             return invalid("manifest must be an object")
-        expected_seal = sha256_value({key: value for key, value in manifest.items() if key != "seal"})
+        expected_seal = proof_seal({key: value for key, value in manifest.items() if key != "seal"})
     except (OSError, TypeError, ValueError, RecursionError) as error:
         return invalid(f"manifest cannot be read or verified: {error}")
     if manifest.get("seal") != expected_seal:
         errors.append("manifest seal mismatch")
-    if manifest.get("format") != "gil-proof-package" or manifest.get("version") != 1:
+    if (manifest.get("format") != "gil-proof-package" or type(manifest.get("version")) is not int
+            or manifest["version"] not in {1, 2}):
         errors.append("unsupported proof manifest format or version")
 
     log = manifest.get("log")
@@ -697,6 +700,9 @@ def verify_proof_package(output: Path, video_path: Path | None = None) -> dict[s
             if isinstance(bundle, dict) and bundle.get("seal") != log.get("bundle_seal"):
                 errors.append("log bundle seal does not match manifest")
             if result["valid"]:
+                expected_version = 2 if bundle["schema_version"] == 4 else 1
+                if manifest["version"] != expected_version:
+                    errors.append("proof version does not match replay schema")
                 if log.get("match_id") != bundle["header"].get("match_id"):
                     errors.append("log match id does not match manifest")
                 moments = select_proof_moments(bundle)

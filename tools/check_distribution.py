@@ -70,6 +70,11 @@ def check_distribution(directory: Path) -> None:
         run(python, "-I", "-c",
             "import sys; from pathlib import Path; import gil_replay; "
             "assert Path(gil_replay.__file__).resolve().is_relative_to(Path(sys.prefix).resolve())")
+        run(python, "-I", "-c",
+            "from gil_replay.ledger import LedgerWriter, verify_bundle; "
+            "w=LedgerWriter({'schema_version':4,'match_id':'wheel-v4','players':[{'id':'p'}]}); "
+            "assert verify_bundle(w.bundle())['valid']; "
+            "assert w.state['players']['p']['hand_count'] is None")
         for command in ("gil-logger", "gil-replay"):
             executable = scripts / (command + (".exe" if os.name == "nt" else ""))
             run(executable, "--help")
