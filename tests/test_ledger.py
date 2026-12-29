@@ -263,6 +263,45 @@ class LedgerTests(unittest.TestCase):
                 bundle["seal"] = sha256_value(bundle)
                 self.assertFalse(verify_bundle(bundle)["valid"])
 
+    def test_resealed_structurally_invalid_bundles_are_rejected(self):
+        from gil_replay.canonical import sha256_value
+
+        for case in ("version", "timestamp", "confidence", "missing_detector",
+                     "missing_payload", "duplicate_evidence", "boolean_sequence"):
+            with self.subTest(case=case):
+                bundle = self.build_bundle()
+                if case == "version":
+                    for item in (bundle, bundle["header"], bundle["final_state"]):
+                        item["schema_version"] = 99
+                elif case == "timestamp":
+                    bundle["events"][0]["at_ms"] = -1
+                elif case == "confidence":
+                    bundle["observations"][0]["confidence"] = 1.5
+                elif case == "missing_detector":
+                    bundle["observations"][0].pop("detector")
+                elif case == "missing_payload":
+                    bundle["events"][0].pop("payload")
+                elif case == "duplicate_evidence":
+                    bundle["events"][0]["evidence"] *= 2
+                else:
+                    bundle["events"][0]["seq"] = False
+                bundle.pop("seal")
+                bundle["seal"] = sha256_value(bundle)
+                self.assertFalse(verify_bundle(bundle)["valid"])
+
+    def test_lifecycle_and_negative_damage_are_rejected(self):
+        writer = LedgerWriter(header())
+        writer.append(at_ms=0, kind="round_started", payload={"round": 5})
+        with self.assertRaisesRegex(ReplayError, "backwards"):
+            writer.append(at_ms=10, kind="round_started", payload={"round": 2})
+        with self.assertRaisesRegex(ReplayError, "negative"):
+            writer.append(at_ms=20, kind="damage",
+                          payload={"target_player": "p1", "amount": -1})
+        writer.append(at_ms=30, kind="match_ended", payload={})
+        for kind, payload in (("match_ended", {}), ("round_started", {"round": 6})):
+            with self.assertRaisesRegex(ReplayError, "after match end"):
+                writer.append(at_ms=40, kind=kind, payload=payload)
+
     def test_verifier_rejects_nonfinite_values(self) -> None:
         bundle = self.build_bundle()
         bundle["observations"][0]["confidence"] = float("nan")
