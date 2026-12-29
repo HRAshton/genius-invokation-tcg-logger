@@ -1,5 +1,6 @@
 import io
 import subprocess
+import sys
 import unittest
 from unittest.mock import Mock, patch
 
@@ -47,6 +48,33 @@ class CaptureTests(unittest.TestCase):
             self.assertRaisesRegex(RuntimeError, "Incomplete frame"),
         ):
             list(iter_stream_frames("fixture.mkv", width=1, height=1))
+
+    def test_stalled_decoder_is_terminated_without_sealing_a_match(self) -> None:
+        # Real blocked pipe on Windows and Linux, without network or FFmpeg.
+        process = subprocess.Popen(
+            [sys.executable, "-c", "import time; time.sleep(60)"], stdout=subprocess.PIPE
+        )
+        try:
+            with (
+                patch("gil_replay.capture.subprocess.Popen", return_value=process),
+                self.assertRaisesRegex(TimeoutError, "inactivity timeout"),
+            ):
+                list(iter_stream_frames("fixture.mkv", width=1, height=1, inactivity_timeout=0.2))
+            self.assertIsNotNone(process.poll())
+            self.assertTrue(process.stdout.closed)
+        finally:
+            if process.poll() is None:
+                process.kill()
+                process.wait(timeout=5)
+            process.stdout.close()
+
+    def test_watchdog_accepts_normal_eof(self) -> None:
+        process = Mock(stdout=io.BytesIO(b"abc"))
+        process.wait.return_value = 0
+        with patch("gil_replay.capture.subprocess.Popen", return_value=process):
+            frames = list(iter_stream_frames("fixture.mkv", width=1, height=1, inactivity_timeout=1))
+        self.assertEqual(len(frames), 1)
+        self.assertTrue(process.stdout.closed)
 
     def test_invalid_decoder_arguments_do_not_start_process(self) -> None:
         with patch("gil_replay.capture.subprocess.Popen") as popen:

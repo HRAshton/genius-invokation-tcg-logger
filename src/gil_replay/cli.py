@@ -218,6 +218,7 @@ def stream_log(args: argparse.Namespace) -> int:
         opponent_id=args.opponent_id,
         fps=args.analysis_fps,
         realtime=args.realtime,
+        inactivity_timeout=args.inactivity_timeout,
         catalog=catalog,
         proof_reports=not args.no_proof_report,
         boundary_config=BoundaryConfig(
@@ -486,6 +487,8 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Do not retain key redacted frames or build HTML proof packages",
     )
+    stream_parser.add_argument("--inactivity-timeout", type=float,
+                               help="Seconds without a decoded frame; 0 disables (live default: 30)")
     stream_parser.add_argument("--enter-score", type=float, default=0.65)
     stream_parser.add_argument("--exit-score", type=float, default=0.38)
     stream_parser.add_argument("--enter-ms", type=int, default=1000)
