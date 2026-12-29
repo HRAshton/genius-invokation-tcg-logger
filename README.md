@@ -181,6 +181,12 @@ links do not prove that the recording originally produced the log. Inspect
 the evidence itself before drawing conclusions. Fixed frame masks are not a
 guarantee of anonymity; inspect screenshots before sharing.
 
+Catalog synchronization uses a persistent kernel-backed lock file
+(`*.lock.v2`). Its existence does not mean synchronization is in progress.
+Do not delete it while any logger is running. Stop older logger versions
+before upgrading; the old PID-file lock protocol cannot coordinate with the
+new protocol.
+
 ## Recognition benchmark
 
 Keep recordings, annotations, policies and generated output outside the
