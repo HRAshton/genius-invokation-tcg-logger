@@ -4,7 +4,7 @@ import math
 from copy import deepcopy
 from typing import TYPE_CHECKING, Any
 
-from .canonical import sha256_value
+from .canonical import jcs_bytes, replay_seal
 from .catalog import CatalogError, validate_card_play_payload
 from .state import ReplayError, apply_event, initial_state
 
@@ -13,7 +13,7 @@ if TYPE_CHECKING:
 
 
 GENESIS_HASH = "0" * 64
-SUPPORTED_SCHEMA_VERSIONS = {1, 2, 3}
+SUPPORTED_SCHEMA_VERSIONS = {1, 2, 3, 4}
 
 
 def _text(value: Any) -> bool:
@@ -201,7 +201,7 @@ class LedgerWriter:
             "events": deepcopy(self.events),
             "final_state": deepcopy(self.state),
         }
-        body["seal"] = sha256_value(body)
+        body["seal"] = replay_seal(body)
         return body
 
 
@@ -217,7 +217,7 @@ def verify_bundle(bundle: dict[str, Any], *, catalog: CardCatalog | None = None)
     if type(version) is not int or version not in SUPPORTED_SCHEMA_VERSIONS:
         return invalid("unsupported replay schema version")
     try:
-        expected_seal = sha256_value({key: value for key, value in bundle.items() if key != "seal"})
+        expected_seal = replay_seal({key: value for key, value in bundle.items() if key != "seal"})
     except (TypeError, ValueError, OverflowError, RecursionError) as error:
         return invalid(f"invalid canonical bundle: {error}")
     if bundle.get("seal") != expected_seal:
@@ -272,7 +272,7 @@ def verify_bundle(bundle: dict[str, Any], *, catalog: CardCatalog | None = None)
             errors.append(f"event {index}: missing evidence references")
         try:
             _validate_header_event_contract(header, event)
-            if catalog is not None and schema_version == 3 and event["kind"] == "card_played":
+            if catalog is not None and schema_version >= 3 and event["kind"] == "card_played":
                 payload = event["payload"]
                 expected = catalog.played_card_payload(payload["card_id"], count=payload.get("count", 1))
                 for field in ("name_en", "card_type", "card_subtypes", "catalog_ref"):
@@ -283,6 +283,8 @@ def verify_bundle(bundle: dict[str, Any], *, catalog: CardCatalog | None = None)
             errors.append(f"event {index}: replay failed: {error}")
             break
 
-    if bundle.get("final_state") != state:
+    if bundle.get("final_state") != state or (
+        version == 4 and jcs_bytes(bundle.get("final_state")) != jcs_bytes(state)
+    ):
         errors.append("final state mismatch")
     return {"valid": not errors, "errors": errors, "final_state": state}

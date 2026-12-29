@@ -27,6 +27,7 @@ dependencies = [
   "Pillow>=9,<13",
   "scipy>=1.10,<2",
   "opencv-python-headless>=4.8,<5",
+  "rfc8785>=0.1.4,<0.2",
 ]
 
 [project.optional-dependencies]
