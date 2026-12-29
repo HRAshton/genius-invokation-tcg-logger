@@ -116,8 +116,25 @@ class CardPresentationSegmenter:
             return []
         item = {**presentation, "at_ms": analysis.at_ms}
         completed = []
-        if self._items and analysis.at_ms - int(self._items[-1]["at_ms"]) > self.max_gap_ms:
-            completed = self._finish()
+        if self._items:
+            last = self._items[-1]
+            actor = item.get("actor_side")
+            prior_actor = last.get("actor_side")
+            actor_changed = actor in {"player", "opponent"} and (
+                prior_actor in {"player", "opponent"} and actor != prior_actor
+            )
+            previous = next((value for value in reversed(self._items)
+                             if value.get("stage") == "artwork" and value.get("match")), None)
+            current_match = item.get("match") or {}
+            identity_changed = (
+                item.get("stage") == "artwork" and previous is not None
+                and current_match.get("entity_id") is not None
+                and previous["match"].get("entity_id") is not None
+                and current_match["entity_id"] != previous["match"]["entity_id"]
+            )
+            if (analysis.at_ms - int(last["at_ms"]) > self.max_gap_ms
+                    or actor_changed or identity_changed):
+                completed = self._finish()
         if presentation.get("stage") == "artwork":
             previous = max(
                 (value for value in self._items if value.get("stage") == "artwork"),

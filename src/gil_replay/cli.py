@@ -112,12 +112,14 @@ def auto_log_video(args: argparse.Namespace) -> int:
         fps=args.analysis_fps,
         catalog=catalog,
     )
-    destination = _write_json(args.out, bundle)
     verification = verify_bundle(bundle)
     if not verification["valid"]:
         raise RuntimeError(
             "Generated log failed self-verification: " + "; ".join(verification["errors"])
         )
+    destination = Path(args.out).resolve()
+    atomic_write_bytes(destination, (json.dumps(bundle, indent=2, ensure_ascii=False) + "\n").encode("utf-8"),
+                       overwrite=False)
     print(destination)
     return 0
 

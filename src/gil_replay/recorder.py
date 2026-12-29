@@ -232,6 +232,13 @@ class MatchRecorder:
                 },
                 "catalog": catalog.summary() if catalog is not None else None,
                 "players": _players(observer_id, opponent_id),
+                "initial_state_provenance": {
+                    "basis": "bootstrap_assumptions_not_observed",
+                    "assumed_fields": ["hand_count", "deck_count", "characters", "hp",
+                                       "max_hp", "energy", "max_energy", "active_character",
+                                       "dice", "dice_total"],
+                    "note": "Replay defaults are bookkeeping placeholders, not visual measurements.",
+                },
                 "detector": {
                     "name": "gil-stream-context",
                     "version": "1.0.0rc1",
@@ -709,7 +716,7 @@ class MatchRecorder:
                 actor=actor,
                 payload={
                     "category": "card_effect_followup",
-                    "candidate_action": "effect_resolution_or_draw_animation",
+                    "candidate_action": "effect_resolution_or_draw_animation_or_new_card_play",
                     "actor_side": segment.get("actor_side"),
                     "reason": "within_previous_card_resolution_window",
                     "previous_primary_at_ms": previous_primary_ms,
@@ -2034,8 +2041,11 @@ class MatchRecorder:
                 "Generated stream log failed verification: " + "; ".join(verification["errors"])
             )
         destination = self.output_directory / f"{self.match_id}.gil.json"
+        if (self.output_directory / f"{self.match_id}.proof").exists():
+            raise FileExistsError(f"Existing proof package for match: {self.match_id}")
         atomic_write_bytes(
-            destination, (json.dumps(bundle, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
+            destination, (json.dumps(bundle, indent=2, ensure_ascii=False) + "\n").encode("utf-8"),
+            overwrite=False,
         )
         self._journal(
             "match_saved",

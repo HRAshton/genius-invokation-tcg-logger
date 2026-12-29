@@ -98,3 +98,20 @@ class EvidenceRetentionTests(unittest.TestCase):
             )
         self.assertEqual(int(result[0]["_proof_frame"][0, 0, 0]), 10)
         self.assertEqual(int(segmenter.flush()[0]["_proof_frame"][0, 0, 0]), 20)
+
+
+class AdjacentPresentationTests(unittest.TestCase):
+    def test_adjacent_confirmed_identities_and_actor_changes_are_separate(self):
+        segmenter = CardPresentationSegmenter()
+        results = []
+        for index, (actor, identity) in enumerate(
+            (("player", "a"), ("player", "b"), ("opponent", "b"))
+        ):
+            results.extend(segmenter.push(FrameAnalysis(
+                index * 100, {}, None, 0, {},
+                card_presentation={"stage": "artwork", "actor_side": actor,
+                                   "score": 0.9, "match": {"entity_id": identity}},
+            )))
+        results.extend(segmenter.flush())
+        self.assertEqual([(item["actor_side"], item["match"]["entity_id"]) for item in results],
+                         [("player", "a"), ("player", "b"), ("opponent", "b")])

@@ -49,10 +49,7 @@ class MatchContextTests(unittest.TestCase):
             )
             destination = directory / f"{recorder.match_id}.gil.json"
             destination.write_bytes(b"previous log")
-            with (
-                patch("gil_replay.atomic_files.Path.replace", side_effect=OSError("publish failed")),
-                self.assertRaisesRegex(OSError, "publish failed"),
-            ):
+            with self.assertRaises(FileExistsError):
                 recorder.end(BoundaryEvent("match_ended", 1000, "source_ended", 1000))
             self.assertEqual(destination.read_bytes(), b"previous log")
             self.assertEqual(list(directory.glob(".*.tmp")), [])
