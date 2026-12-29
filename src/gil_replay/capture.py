@@ -71,7 +71,8 @@ def iter_stream_frames(
         ]
     )
     process = subprocess.Popen(command, stdout=subprocess.PIPE)
-    assert process.stdout is not None
+    stdout = process.stdout
+    assert stdout is not None
     frame_size = width * height * 3
     index = 0
     stop = threading.Event()
@@ -82,8 +83,9 @@ def iter_stream_frames(
         # Only one queued frame plus one pending read. Backpressure must not
         # become an inactivity timeout while recognition processes a frame.
         while not stop.is_set():
+            value: bytes | BaseException
             try:
-                value = process.stdout.read(frame_size)
+                value = stdout.read(frame_size)
             except BaseException as error:
                 value = error
             while not stop.is_set():
@@ -100,8 +102,9 @@ def iter_stream_frames(
         reader.start()
     try:
         while True:
+            data: bytes | BaseException
             if reader is None:
-                data = process.stdout.read(frame_size)
+                data = stdout.read(frame_size)
             else:
                 try:
                     data = pending.get(timeout=inactivity_timeout)
@@ -128,7 +131,7 @@ def iter_stream_frames(
             if reader is not None:
                 reader.join(timeout=2)
             if reader is None or not reader.is_alive():
-                process.stdout.close()
+                stdout.close()
             else:
                 error.add_note("FFmpeg reader did not stop after decoder cleanup")
         raise
@@ -136,7 +139,7 @@ def iter_stream_frames(
         stop.set()
         if reader is not None:
             reader.join(timeout=2)
-        process.stdout.close()
+        stdout.close()
         try:
             return_code = process.wait(timeout=5)
         except subprocess.TimeoutExpired as error:
@@ -149,7 +152,7 @@ def iter_stream_frames(
             raise RuntimeError(f"ffmpeg stream failed with status {return_code}")
 
 
-def _stop_ffmpeg(process: subprocess.Popen) -> None:
+def _stop_ffmpeg(process: subprocess.Popen[bytes]) -> None:
     """Terminate an abandoned decoder, escalating if it does not exit."""
     if process.poll() is None:
         process.terminate()

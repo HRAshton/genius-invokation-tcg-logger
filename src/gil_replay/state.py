@@ -81,7 +81,7 @@ def initial_state(
             active = next(iter(characters))
         if active is not None and active not in characters:
             raise ReplayError(f"Unknown initial active character for {player_id}: {active}")
-        state_player = {
+        state_player: dict[str, Any] = {
             "id": player_id,
             "hand_count": _nullable_count(player.get("hand_count")) if nullable else int(player.get("hand_count", 0)),
             "deck_count": _nullable_count(player.get("deck_count")) if nullable else int(player.get("deck_count", 30)),
@@ -98,7 +98,7 @@ def initial_state(
             state_player["played_cards"] = []
             state_player["visible_hand"] = []
         state_players[player_id] = state_player
-    result = {
+    result: dict[str, Any] = {
         "schema_version": schema_version,
         "match_id": match_id,
         "round": None if nullable else 0,
@@ -317,8 +317,8 @@ def apply_event(state: dict[str, Any], event: dict[str, Any]) -> dict[str, Any]:
         for face in faces:
             counts[face] = counts.get(face, 0) + 1
         player["dice"] = counts
-        count = payload.get("count", len(faces))
-        player["dice_total"] = _nullable_count(count) if nullable else int(count)
+        total_value = payload.get("count", len(faces))
+        player["dice_total"] = _nullable_count(total_value) if nullable else int(total_value)
     elif kind == "dice_spent":
         player = _player(result, str(actor))
         faces = [str(face) for face in payload.get("faces", [])]

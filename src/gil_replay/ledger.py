@@ -124,9 +124,9 @@ class LedgerWriter:
             "detector": str(detector),
             "region": region,
         }
-        error = _record_error(observation, len(self.observations), observation=True)
-        if error:
-            raise ReplayError(error)
+        record_error = _record_error(observation, len(self.observations), observation=True)
+        if record_error:
+            raise ReplayError(record_error)
         self.observations.append(observation)
         return observation["id"]
 
@@ -151,9 +151,9 @@ class LedgerWriter:
             "confidence": round(float(confidence), 6),
             "evidence": list(evidence or []),
         }
-        error = _record_error(event, len(self.events), observation=False)
-        if error:
-            raise ReplayError(error)
+        record_error = _record_error(event, len(self.events), observation=False)
+        if record_error:
+            raise ReplayError(record_error)
         _validate_header_event_contract(self.header, event)
         next_state = apply_event(self.state, event)
         self.events.append(event)
@@ -237,9 +237,9 @@ def verify_bundle(bundle: dict[str, Any], *, catalog: CardCatalog | None = None)
 
     observation_ids: set[str] = set()
     for index, observation in enumerate(observations):
-        error = _record_error(observation, index, observation=True)
-        if error:
-            return invalid(f"observation {index}: {error}")
+        record_error = _record_error(observation, index, observation=True)
+        if record_error:
+            return invalid(f"observation {index}: {record_error}")
         observation_id = observation.get("id")
         if not isinstance(observation_id, str) or not observation_id:
             errors.append(f"observation {index}: invalid id")
@@ -262,9 +262,9 @@ def verify_bundle(bundle: dict[str, Any], *, catalog: CardCatalog | None = None)
         return invalid(f"invalid header: {error}")
 
     for index, event in enumerate(events):
-        error = _record_error(event, index, observation=False)
-        if error:
-            return invalid(f"event {index}: {error}")
+        record_error = _record_error(event, index, observation=False)
+        if record_error:
+            return invalid(f"event {index}: {record_error}")
         evidence = event.get("evidence", [])
         if not isinstance(evidence, list) or any(not isinstance(value, str) for value in evidence):
             return invalid(f"event {index}: invalid evidence references")

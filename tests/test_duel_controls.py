@@ -3,7 +3,6 @@ import unittest
 from pathlib import Path
 
 import cv2
-
 from catalog_fixtures import require_snapshot_files
 
 from gil_replay import encounter_ui, local_catalog, phone_screens
@@ -13,8 +12,6 @@ FIXTURES = Path(__file__).parent / 'fixtures/encounter'
 
 def frame(name):
     return cv2.cvtColor(cv2.imread(str(FIXTURES / (name + '.png'))), cv2.COLOR_BGR2RGB)
-
-
 
 
 class DuelControlsTests(unittest.TestCase):

@@ -19,7 +19,7 @@ def _kenki_preview_anchors():
 
 def scout_kenki_preview(frame):
     """Read the exact recorded Kenki challenge lineup, with all art verified."""
-    from .phone_widgets import valid, correlation
+    from .phone_widgets import correlation, valid
     if not valid(frame):
         return None
     for (x,y,w,h),ref in _kenki_preview_anchors():
@@ -31,8 +31,8 @@ def scout_kenki_preview(frame):
 
 def selection_roster(frame, character_faces):
     """Read a three-character opening selection after verifying its controls."""
-    from .phone_widgets import valid, gray, correlation
     from .phone_screens import regions
+    from .phone_widgets import correlation, gray, valid
     if not valid(frame) or not character_faces:
         return None
     refs=regions().get('selection-new20',[])
@@ -78,7 +78,7 @@ def _selection_detail_anchors():
 
 
 def selection_detail(frame):
-    from .phone_widgets import valid, correlation
+    from .phone_widgets import correlation, valid
     if not valid(frame):
         return False
     return all(correlation(frame[y:y+h,x:x+w],ref)>.93 and
