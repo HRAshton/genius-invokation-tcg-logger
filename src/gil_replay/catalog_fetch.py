@@ -184,12 +184,11 @@ def _existing_catalog_is_valid(destination: Path, templates_path: Path) -> bool:
         catalog = CardCatalog.load(destination)
         if catalog.visual_index_path is None:
             return False
-        with np.load(catalog.visual_index_path, allow_pickle=False) as index:
-            required = {"ids", "kinds", "names", "full", "inner", "top"}
-            if required - set(index.files):
-                return False
-            count = len(index["ids"])
-            return count > 0 and all(len(index[key]) == count for key in required)
+        from .visual_identity import CatalogVisualMatcher
+
+        if not catalog.manifest["visual_index"].get("sha256"):
+            return False
+        return CatalogVisualMatcher(catalog).has_visual_index
     except (CatalogError, OSError, ValueError, KeyError):
         return False
 

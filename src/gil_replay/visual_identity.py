@@ -1,6 +1,9 @@
 from __future__ import annotations
 
+import hashlib
+import warnings
 from collections import OrderedDict
+from io import BytesIO
 from dataclasses import dataclass
 from typing import Any
 
@@ -80,20 +83,51 @@ class CatalogVisualMatcher:
             return
         if not path.is_file():
             raise CatalogError(f"Catalog visual index is missing: {path}")
+        metadata = self.catalog.manifest["visual_index"]
         try:
-            with np.load(path, allow_pickle=False) as index:
-                ids = index["ids"].astype(str)
-                kinds = index["kinds"].astype(str)
-                names = index["names"].astype(str)
-                templates = {
-                    profile: index[profile].astype(np.uint8) for profile in ("full", "inner", "top")
-                }
+            # Hash and decode the same bytes, avoiding a check-then-reopen race.
+            raw = path.read_bytes()
+            expected = metadata.get("sha256")
+            if expected is not None:
+                if not isinstance(expected, str) or hashlib.sha256(raw).hexdigest() != expected.lower():
+                    raise CatalogError("Catalog visual index SHA-256 mismatch")
+            else:
+                warnings.warn(
+                    "Catalog visual index has no pinned SHA-256; rebuild the snapshot",
+                    RuntimeWarning, stacklevel=2,
+                )
+            with np.load(BytesIO(raw), allow_pickle=False) as index:
+                ids, kinds, names = (index[key] for key in ("ids", "kinds", "names"))
+                templates = {profile: index[profile] for profile in ("full", "inner", "top")}
+        except CatalogError:
+            raise
         except (OSError, KeyError, ValueError) as error:
             raise CatalogError(f"Cannot load catalog visual index {path}: {error}") from error
-        if not len(ids) or len(ids) != len(kinds) or len(ids) != len(names):
+        if any(values.ndim != 1 or values.dtype.kind not in {"U", "S"}
+               for values in (ids, kinds, names)):
+            raise CatalogError("Catalog visual index requires one-dimensional text entity arrays")
+        ids, kinds, names = (values.astype(str) for values in (ids, kinds, names))
+        count = len(ids)
+        if not count or len(kinds) != count or len(names) != count:
             raise CatalogError("Catalog visual index has inconsistent entity arrays")
-        if any(values.shape[0] != len(ids) for values in templates.values()):
-            raise CatalogError("Catalog visual index has inconsistent template arrays")
+        declared_count = metadata.get("indexed_entities")
+        if declared_count is not None and declared_count != count:
+            raise CatalogError("Catalog visual index entity count mismatch")
+        shapes = {"full": (72, 42, 3), "inner": (56, 32, 3), "top": (24, 56, 3)}
+        for profile, values in templates.items():
+            if values.dtype != np.uint8 or values.shape != (count, *shapes[profile]):
+                raise CatalogError(f"Catalog visual index has invalid {profile} shape or dtype")
+        entities = {
+            "card": {card.id: card.names.get("en") for card in self.catalog.cards.values()},
+            "character": {key: value["names"]["en"] for key, value in self.catalog.characters.items()},
+            "skill": {key: value["names"]["en"] for key, value in self.catalog.skills.items()},
+        }
+        seen = set()
+        for entity_id, kind, name in zip(ids, kinds, names, strict=True):
+            key = (kind, entity_id)
+            if key in seen or entities.get(kind, {}).get(entity_id) != name:
+                raise CatalogError(f"Catalog visual index has duplicate or inconsistent entity: {key}")
+            seen.add(key)
         self._template_ids = ids
         self._template_kinds = kinds
         self._template_names = names

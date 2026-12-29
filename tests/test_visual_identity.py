@@ -1,3 +1,4 @@
+import hashlib
 import json
 import unittest
 from pathlib import Path
@@ -6,7 +7,7 @@ from tempfile import TemporaryDirectory
 import numpy as np
 from PIL import Image
 
-from gil_replay.catalog import CardCatalog
+from gil_replay.catalog import CardCatalog, CatalogError
 from gil_replay.visual_identity import CatalogVisualMatcher, difference_hash
 
 
@@ -31,6 +32,45 @@ class VisualIdentityTests(unittest.TestCase):
             query,
         )
         np.testing.assert_allclose(precomputed, scores, rtol=1e-6, atol=1e-6)
+
+    def test_pinned_index_rejects_tampering_and_invalid_arrays(self):
+        with TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            path = root / "catalog.json"
+            index_path = root / "templates.npz"
+            manifest = {
+                "schema_version": 2, "catalog_id": "test", "revision": "fixture",
+                "source": {}, "cards": [{"id": "1", "card_type": "event",
+                                         "names": {"en": "Card"}}],
+                "visual_index": {"path": index_path.name, "indexed_entities": 1},
+            }
+            arrays = {
+                "ids": np.array(["1"]), "kinds": np.array(["card"]),
+                "names": np.array(["Card"]),
+                "full": np.zeros((1, 72, 42, 3), dtype=np.uint8),
+                "inner": np.zeros((1, 56, 32, 3), dtype=np.uint8),
+                "top": np.zeros((1, 24, 56, 3), dtype=np.uint8),
+            }
+
+            def write(values):
+                np.savez(index_path, **values)
+                manifest["visual_index"]["sha256"] = hashlib.sha256(index_path.read_bytes()).hexdigest()
+                path.write_text(json.dumps(manifest), encoding="utf-8")
+
+            write(arrays)
+            self.assertTrue(CatalogVisualMatcher(CardCatalog.load(path)).has_visual_index)
+            with index_path.open("ab") as stream:
+                stream.write(b"tamper")
+            with self.assertRaisesRegex(CatalogError, "SHA-256 mismatch"):
+                CatalogVisualMatcher(CardCatalog.load(path))
+            for key, value in (("ids", np.array(["unknown"])),
+                               ("names", np.array(["Wrong"])),
+                               ("full", np.zeros((1, 72, 42, 3), dtype=np.float32)),
+                               ("top", np.zeros((1, 1, 1, 3), dtype=np.uint8))):
+                with self.subTest(key=key):
+                    write({**arrays, key: value})
+                    with self.assertRaises(CatalogError):
+                        CatalogVisualMatcher(CardCatalog.load(path))
 
     def test_match_returns_catalog_english_name_and_stable_id(self) -> None:
         image = Image.new("RGB", (60, 90), "black")
