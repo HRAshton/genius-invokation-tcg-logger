@@ -412,6 +412,11 @@ failure. The dependency audit scans the exact resolved runtime dependency
 versions (including transitive dependencies) in an isolated Linux/Python
 3.11 environment, excluding the unpublished GIL distribution itself.
 Advisory service outages or detected vulnerabilities fail the audit.
+Pillow requires at least 13.0.0 to include the October 2026 security fixes.
+The upstream ImageMath advisory GHSA-rr9w-vmjp-9cg9 identifies 13.1.0 as
+its patched version. Until that version is published and validated, the
+remaining advisory may block the dependency audit; no audit exception is
+configured.
 This does not certify every possible dependency resolution, FFmpeg build,
 operating system, or private catalog.
 
