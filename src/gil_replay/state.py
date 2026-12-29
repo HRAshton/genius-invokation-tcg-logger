@@ -243,15 +243,35 @@ def apply_event(state: dict[str, Any], event: dict[str, Any]) -> dict[str, Any]:
         player = _player(result, str(actor))
         faces = [str(face) for face in payload.get("faces", [])]
         amount = int(payload.get("count", len(faces)))
-        player["dice_total"] -= amount
+        if not len(faces) <= amount <= player["dice_total"]:
+            raise ReplayError("Invalid spent dice count")
+        known = player["dice"]
+        unknown = player["dice_total"] - sum(known.values())
         for face in faces:
-            player["dice"][face] = player["dice"].get(face, 0) - 1
-            if player["dice"][face] == 0:
-                del player["dice"][face]
+            if known.get(face, 0) > 0:
+                known[face] -= 1
+                if known[face] == 0:
+                    del known[face]
+            elif unknown > 0:
+                unknown -= 1
+            else:
+                raise ReplayError(f"Spent dice face not available: {face}")
+        # Unidentified expenditures can consume any remaining face. Keep only
+        # guaranteed lower bounds, rather than guessing which dice were spent.
+        unidentified = amount - len(faces)
+        if unidentified:
+            player["dice"] = {
+                face: count - unidentified
+                for face, count in known.items() if count > unidentified
+            }
+        player["dice_total"] -= amount
     elif kind == "dice_generated":
         player = _player(result, str(actor))
         faces = [str(face) for face in payload.get("faces", [])]
-        player["dice_total"] += int(payload.get("count", len(faces)))
+        amount = int(payload.get("count", len(faces)))
+        if amount < len(faces):
+            raise ReplayError("Invalid generated dice count")
+        player["dice_total"] += amount
         for face in faces:
             player["dice"][face] = player["dice"].get(face, 0) + 1
     elif kind in {"damage", "healing"}:
@@ -322,6 +342,8 @@ def validate_state(state: dict[str, Any]) -> None:
         for key in ("hand_count", "deck_count", "dice_total"):
             if int(player[key]) < 0:
                 raise ReplayError(f"{player_id}.{key} cannot be negative")
+        if any(count < 0 for count in player["dice"].values()):
+            raise ReplayError(f"Negative dice face count for {player_id}")
         if sum(player["dice"].values()) > player["dice_total"]:
             raise ReplayError(f"Known dice exceed total dice for {player_id}")
         for character in player["characters"].values():
