@@ -4,12 +4,13 @@ import hashlib
 import html
 import json
 import shutil
+import tempfile
 from dataclasses import dataclass
 from datetime import UTC, datetime
-from pathlib import Path
+from pathlib import Path, PurePosixPath, PureWindowsPath
 from typing import Any
 
-from .canonical import sha256_value
+from .canonical import sha256_value, strict_json_loads
 from .ledger import verify_bundle
 from .media import extract_frame, probe_video
 
@@ -463,6 +464,29 @@ def build_proof_package(
     *,
     redact: bool = True,
 ) -> dict[str, Any]:
+    output = output.resolve()
+    if output.exists():
+        raise FileExistsError(f"Proof destination already exists: {output}")
+    output.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(prefix=".gil-proof-", dir=output.parent) as temporary:
+        staged = Path(temporary) / "package"
+        manifest = _build_seekable_proof_package(log_path, video_path, staged, redact=redact)
+        verification = verify_proof_package(staged)
+        if not verification["valid"]:
+            raise ValueError("Generated proof failed verification: " + "; ".join(verification["errors"]))
+        if output.exists():
+            raise FileExistsError(f"Proof destination already exists: {output}")
+        staged.rename(output)
+    return manifest
+
+
+def _build_seekable_proof_package(
+    log_path: Path,
+    video_path: Path,
+    output: Path,
+    *,
+    redact: bool = True,
+) -> dict[str, Any]:
     log_path = log_path.resolve()
     video_path = video_path.resolve()
     output = output.resolve()
@@ -471,7 +495,7 @@ def build_proof_package(
     if not video_path.is_file():
         raise FileNotFoundError(video_path)
 
-    bundle = json.loads(log_path.read_text(encoding="utf-8"))
+    bundle = strict_json_loads(log_path.read_text(encoding="utf-8"))
     verification = verify_bundle(bundle)
     if not verification["valid"]:
         raise ValueError(
@@ -547,7 +571,7 @@ def build_live_proof_package(
     """Build a proof package from frames retained while a non-seekable stream runs."""
     log_path = log_path.resolve()
     output = output.resolve()
-    bundle = json.loads(log_path.read_text(encoding="utf-8"))
+    bundle = strict_json_loads(log_path.read_text(encoding="utf-8"))
     verification = verify_bundle(bundle)
     if not verification["valid"]:
         raise ValueError(
@@ -611,7 +635,7 @@ def verify_proof_package(output: Path, video_path: Path | None = None) -> dict[s
     if not manifest_path.is_file():
         return invalid("manifest.json is missing")
     try:
-        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        manifest = strict_json_loads(manifest_path.read_text(encoding="utf-8"))
         if not isinstance(manifest, dict):
             return invalid("manifest must be an object")
         expected_seal = sha256_value({key: value for key, value in manifest.items() if key != "seal"})
@@ -645,7 +669,9 @@ def verify_proof_package(output: Path, video_path: Path | None = None) -> dict[s
             continue
         try:
             path = (output / relative).resolve()
-            if Path(relative).is_absolute() or not path.is_relative_to(output):
+            portable = PurePosixPath(relative)
+            if (portable.is_absolute() or PureWindowsPath(relative).drive or "\\" in relative
+                    or ".." in portable.parts or not path.is_relative_to(output)):
                 errors.append(f"unsafe package path: {relative}")
                 continue
             if path in seen_paths or path == manifest_path.resolve():
@@ -665,7 +691,7 @@ def verify_proof_package(output: Path, video_path: Path | None = None) -> dict[s
 
     if log_path is not None:
         try:
-            bundle = json.loads(log_path.read_text(encoding="utf-8"))
+            bundle = strict_json_loads(log_path.read_text(encoding="utf-8"))
             result = verify_bundle(bundle)
             errors.extend(f"log: {value}" for value in result["errors"])
             if isinstance(bundle, dict) and bundle.get("seal") != log.get("bundle_seal"):
@@ -686,6 +712,21 @@ def verify_proof_package(output: Path, video_path: Path | None = None) -> dict[s
                         or record.get("evidence") != list(moment.evidence)
                     ):
                         errors.append(f"proof frame {index}: log moment references do not match")
+                    source_at = record.get("source_at_ms")
+                    capture = source.get("capture")
+                    if type(source_at) is not int or source_at < 0:
+                        errors.append(f"proof frame {index}: invalid source timestamp")
+                    elif capture == "seekable_source":
+                        duration = source.get("duration_ms")
+                        if type(duration) is not int or duration < 0 or source_at != min(
+                            max(0, moment.at_ms), max(0, duration - 50)
+                        ):
+                            errors.append(f"proof frame {index}: inconsistent seekable timestamp")
+                    elif capture in {"live_selected_frames", "local_file_and_live_selected_frames"}:
+                        if abs(source_at - moment.at_ms) > 2000:
+                            errors.append(f"proof frame {index}: source timestamp outside live tolerance")
+                    else:
+                        errors.append("unsupported proof capture type")
         except (OSError, TypeError, ValueError, KeyError, AttributeError, RecursionError) as error:
             errors.append(f"log cannot be verified: {error}")
 

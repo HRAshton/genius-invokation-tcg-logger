@@ -13,6 +13,7 @@ from PIL import Image
 from .atomic_files import atomic_write_bytes
 from .auto import build_auto_bundle
 from .benchmark import run_benchmark
+from .canonical import strict_json_loads
 from .catalog import (
     DEFAULT_CATALOG_CACHE_DIR,
     CardCatalog,
@@ -76,7 +77,7 @@ def inspect_video(args: argparse.Namespace) -> int:
 
 
 def _read_json(path: str) -> dict:
-    return json.loads(Path(path).read_text(encoding="utf-8"))
+    return strict_json_loads(Path(path).read_text(encoding="utf-8"))
 
 
 def _write_json(path: str, value: dict) -> Path:
@@ -122,7 +123,11 @@ def auto_log_video(args: argparse.Namespace) -> int:
 
 
 def verify_log(args: argparse.Namespace) -> int:
-    result = verify_bundle(_read_json(args.log))
+    try:
+        catalog = CardCatalog.load(Path(args.catalog)) if args.catalog else None
+        result = verify_bundle(_read_json(args.log), catalog=catalog)
+    except (OSError, ValueError, RecursionError) as error:
+        result = {"valid": False, "errors": [str(error)], "final_state": None}
     print(json.dumps(result, indent=2, ensure_ascii=False))
     return 0 if result["valid"] else 1
 
@@ -221,7 +226,7 @@ def stream_log(args: argparse.Namespace) -> int:
         ),
     )
     print(json.dumps(result, indent=2, ensure_ascii=False))
-    return 0
+    return 2 if result.get("proof_failures") else 0
 
 
 def recover_journal_command(args: argparse.Namespace) -> int:
@@ -487,6 +492,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     verify_parser = subparsers.add_parser("verify", help="Verify seals, evidence and state")
     verify_parser.add_argument("log", help="Path to a .gil.json log")
+    verify_parser.add_argument("--catalog", help="Check card-play records against this pinned catalog")
     verify_parser.set_defaults(handler=verify_log)
 
     recovery_parser = subparsers.add_parser(

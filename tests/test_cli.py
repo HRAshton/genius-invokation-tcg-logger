@@ -26,6 +26,19 @@ class CliOfflineTests(unittest.TestCase):
                     run.assert_called_once()
                     check.assert_not_called()
 
+    def test_verify_rejects_duplicate_json_keys(self):
+        with TemporaryDirectory() as temporary:
+            path = Path(temporary) / "duplicate.json"
+            path.write_text('{"format":"gil-replay","format":"gil-replay"}', encoding="utf-8")
+            self.assertEqual(cli.main(["verify", str(path)]), 1)
+
+    def test_stream_proof_failure_has_partial_success_exit_status(self):
+        with (
+            patch("gil_replay.cli.resolve_default_catalog", return_value=None),
+            patch("gil_replay.cli.run_stream_logger", return_value={"proof_failures": [{"error": "failed"}]}),
+        ):
+            self.assertEqual(cli.main(["stream", "fixture.mkv", "--out", "unused"]), 2)
+
     def test_explicit_recognition_catalog_retains_freshness_warning(self) -> None:
         with TemporaryDirectory() as temporary:
             manifest = Path(temporary) / "snapshot.catalog.json"

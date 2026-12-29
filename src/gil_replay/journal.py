@@ -1,10 +1,10 @@
 """Recover recorded ledger prefixes without inventing observations or match endings."""
 from __future__ import annotations
 
-import json
 from pathlib import Path
 from typing import Any
 
+from .canonical import strict_json_loads
 from .ledger import LedgerWriter, verify_bundle
 
 
@@ -14,6 +14,7 @@ class JournalError(ValueError):
 
 def recover_journal(path: Path) -> dict[str, Any]:
     writers: dict[str, LedgerWriter] = {}
+    observation_ids: dict[str, set[str]] = {}
     ended: set[str] = set()
     saved: set[str] = set()
     truncated_tail = False
@@ -25,7 +26,7 @@ def recover_journal(path: Path) -> dict[str, Any]:
                 truncated_tail = True
                 break
             try:
-                item = json.loads(raw)
+                item = strict_json_loads(raw)
                 if not isinstance(item, dict):
                     raise JournalError("record must be an object")
                 match_id = item.get("match_id")
@@ -41,6 +42,7 @@ def recover_journal(path: Path) -> dict[str, Any]:
                     if header.get("match_id") != match_id:
                         raise JournalError("header match id mismatch")
                     writers[match_id] = LedgerWriter(header)
+                    observation_ids[match_id] = set()
                 elif match_id not in writers:
                     raise JournalError("record before match start")
                 writer = writers[match_id]
@@ -57,7 +59,7 @@ def recover_journal(path: Path) -> dict[str, Any]:
                     if event.get("seq") != len(writer.events):
                         raise JournalError("event sequence mismatch")
                     evidence = event.get("evidence", [])
-                    ids = {obs["id"] for obs in writer.observations}
+                    ids = observation_ids[match_id]
                     if not isinstance(evidence, list) or any(
                         not isinstance(value, str) or value not in ids for value in evidence
                     ):
@@ -88,6 +90,7 @@ def recover_journal(path: Path) -> dict[str, Any]:
                     )
                     if obs_id != observation["id"] or writer.observations[-1] != observation:
                         raise JournalError("observation is not canonical")
+                    observation_ids[match_id].add(obs_id)
                 elif kind == "match_saved":
                     if match_id not in ended:
                         raise JournalError("publication before match end")

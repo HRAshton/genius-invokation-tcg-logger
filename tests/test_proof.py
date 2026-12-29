@@ -174,6 +174,28 @@ class ProofTests(unittest.TestCase):
             self.assertFalse(result["valid"])
             self.assertTrue(any("file hash mismatch" in value for value in result["errors"]))
 
+    def test_offline_proof_failure_does_not_publish_partial_directory(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            log = root / "match.gil.json"
+            video = root / "video.mkv"
+            output = root / "proof"
+            log.write_text(json.dumps(_bundle()), encoding="utf-8")
+            video.write_bytes(b"fixture")
+            with (
+                patch("gil_replay.proof.probe_video", return_value={
+                    "duration_seconds": 3, "width": 160, "height": 90,
+                }),
+                patch("gil_replay.proof.extract_frame", side_effect=OSError("failed")),
+                self.assertRaisesRegex(OSError, "failed"),
+            ):
+                build_proof_package(log, video, output)
+            self.assertFalse(output.exists())
+            self.assertEqual(list(root.glob(".gil-proof-*")), [])
+            output.mkdir()
+            with self.assertRaises(FileExistsError):
+                build_proof_package(log, video, output)
+
     def test_verifier_checks_frame_references_even_after_manifest_reseal(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)

@@ -325,6 +325,12 @@ python -I tools/read_replay.py src/gil_replay/contracts/synthetic-v3.gil.json
 python -I tools/read_replay.py /path/to/match.proof
 ```
 
+Stream exits with status 2 when one or more requested proof packages fail
+while replay logs were saved. The session summary lists these failures.
+Offline proof generation requires a new destination and stages its package
+before publishing. `verify --catalog PATH` additionally checks card-play
+identity fields and record hashes against the supplied catalog.
+
 Native verification accepts known replay versions 1, 2 and 3 and validates
 record metadata before replay. It rejects unknown versions, duplicate evidence
 references, negative timestamps, invalid confidence, backwards rounds and
