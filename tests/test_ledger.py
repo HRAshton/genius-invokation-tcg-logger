@@ -169,6 +169,48 @@ class LedgerTests(unittest.TestCase):
         self.assertFalse(verification["valid"])
         self.assertTrue(any("mismatch" in error for error in verification["errors"]))
 
+    def test_verifier_rejects_malformed_bundle_shapes(self) -> None:
+        for key, value in (
+            ("header", []),
+            ("observations", None),
+            ("observations", [None]),
+            ("events", {}),
+            ("events", [None]),
+        ):
+            with self.subTest(key=key, value=value):
+                bundle = self.build_bundle()
+                bundle[key] = value
+                self.assertFalse(verify_bundle(bundle)["valid"])
+        self.assertFalse(verify_bundle([])["valid"])
+
+    def test_verifier_rejects_ambiguous_or_invalid_evidence(self) -> None:
+        from gil_replay.canonical import sha256_value
+
+        for case in ("duplicate", "missing_id", "unhashable_reference", "wrong_format",
+                     "schema_mismatch"):
+            with self.subTest(case=case):
+                bundle = self.build_bundle()
+                if case == "duplicate":
+                    duplicate = copy.deepcopy(bundle["observations"][0])
+                    duplicate["seq"] = 1
+                    bundle["observations"].append(duplicate)
+                elif case == "missing_id":
+                    bundle["observations"][0].pop("id")
+                elif case == "unhashable_reference":
+                    bundle["events"][0]["evidence"] = [{}]
+                elif case == "wrong_format":
+                    bundle["format"] = "other"
+                else:
+                    bundle["schema_version"] = 3
+                bundle.pop("seal")
+                bundle["seal"] = sha256_value(bundle)
+                self.assertFalse(verify_bundle(bundle)["valid"])
+
+    def test_verifier_rejects_nonfinite_values(self) -> None:
+        bundle = self.build_bundle()
+        bundle["observations"][0]["confidence"] = float("nan")
+        self.assertFalse(verify_bundle(bundle)["valid"])
+
     def test_schema_three_card_play_records_catalog_type(self) -> None:
         manifest = {
             "schema_version": 2,
