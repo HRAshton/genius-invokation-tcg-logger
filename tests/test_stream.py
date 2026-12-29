@@ -1,9 +1,11 @@
+import io
 import json
 import os
+import subprocess
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import numpy as np
 from PIL import Image
@@ -20,6 +22,7 @@ from gil_replay.stream import (
     _peak_rss_bytes,
     _safe_source_label,
     _windows_desktop_capture_source,
+    iter_stream_frames,
     run_stream_logger,
 )
 
@@ -77,6 +80,46 @@ class StreamBoundaryTests(unittest.TestCase):
         ):
             with self.subTest(source=source):
                 self.assertEqual(_safe_source_label(source), expected)
+
+    def test_decoder_reports_nonzero_exit_on_eof(self) -> None:
+        process = Mock(stdout=io.BytesIO())
+        process.wait.return_value = 1
+        with (
+            patch("gil_replay.stream.subprocess.Popen", return_value=process),
+            self.assertRaisesRegex(RuntimeError, "status 1"),
+        ):
+            list(iter_stream_frames("fixture.mkv", width=1, height=1))
+        process.wait.assert_called_once_with(timeout=5)
+        process.terminate.assert_not_called()
+
+    def test_decoder_close_terminates_and_escalates(self) -> None:
+        process = Mock(stdout=io.BytesIO(b"abc"))
+        process.poll.return_value = None
+        process.wait.side_effect = [subprocess.TimeoutExpired("ffmpeg", 5), -9]
+        with patch("gil_replay.stream.subprocess.Popen", return_value=process):
+            frames = iter_stream_frames("fixture.mkv", width=1, height=1)
+            next(frames)
+            frames.close()
+        self.assertTrue(process.stdout.closed)
+        process.terminate.assert_called_once()
+        process.kill.assert_called_once()
+
+    def test_incomplete_frame_preserves_original_error(self) -> None:
+        process = Mock(stdout=io.BytesIO(b"ab"))
+        process.poll.return_value = 1
+        process.wait.return_value = 1
+        with (
+            patch("gil_replay.stream.subprocess.Popen", return_value=process),
+            self.assertRaisesRegex(RuntimeError, "Incomplete frame"),
+        ):
+            list(iter_stream_frames("fixture.mkv", width=1, height=1))
+
+    def test_invalid_decoder_arguments_do_not_start_process(self) -> None:
+        with patch("gil_replay.stream.subprocess.Popen") as popen:
+            for fps in (0, -1, float("nan"), float("inf")):
+                with self.subTest(fps=fps), self.assertRaises(ValueError):
+                    list(iter_stream_frames("fixture.mkv", fps=fps))
+            popen.assert_not_called()
 
     def test_stream_summary_records_runtime_metrics(self) -> None:
         with TemporaryDirectory(dir=Path(__file__).parent) as temporary:
