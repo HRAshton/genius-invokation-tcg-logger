@@ -14,7 +14,7 @@ from typing import Any
 PROTOTYPE_EXCEPTIONS = {("pillow", "13.0.0", "CVE-2026-137940")}
 
 
-def classify(report: dict[str, Any]) -> tuple[list[str], list[str]]:
+def classify(report: dict[str, Any], *, release: bool = False) -> tuple[list[str], list[str]]:
     accepted: list[str] = []
     blocked: list[str] = []
     dependencies = report["dependencies"]
@@ -35,7 +35,7 @@ def classify(report: dict[str, Any]) -> tuple[list[str], list[str]]:
                 (name.lower(), version, advisory) in PROTOTYPE_EXCEPTIONS
                 for advisory in [identifier, *aliases]
             )
-            if approved and not fixes:
+            if approved and not fixes and not release:
                 accepted.append(f"{finding} (prototype exception; no published fix)")
             else:
                 blocked.append(f"{finding} (fixed versions: {fixes or 'none listed'})")
@@ -45,6 +45,8 @@ def classify(report: dict[str, Any]) -> tuple[list[str], list[str]]:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("requirements", type=Path)
+    parser.add_argument("--release", action="store_true",
+                        help="Block all findings, including prototype exceptions")
     args = parser.parse_args()
     with TemporaryDirectory() as temporary:
         output = Path(temporary) / "audit.json"
@@ -58,7 +60,7 @@ def main() -> int:
             return 1
         try:
             report = json.loads(output.read_text(encoding="utf-8"))
-            accepted, blocked = classify(report)
+            accepted, blocked = classify(report, release=args.release)
         except (OSError, ValueError, KeyError, TypeError, AttributeError) as error:
             print(f"Invalid dependency audit report: {error}", file=sys.stderr)
             return 1

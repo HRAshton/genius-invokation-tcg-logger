@@ -21,7 +21,7 @@ def check_members(names: set[str]) -> None:
             raise ValueError(f"Private or generated data in distribution: {name}")
 
 
-def check_distribution(directory: Path) -> None:
+def check_distribution(directory: Path, wheelhouse: Path | None = None) -> None:
     wheels = sorted(directory.glob("*.whl"))
     sdists = sorted(directory.glob("*.tar.gz"))
     if len(wheels) != 1 or len(sdists) != 1:
@@ -55,7 +55,7 @@ def check_distribution(directory: Path) -> None:
     with tempfile.TemporaryDirectory(prefix="gil-wheel-check-") as temporary:
         root = Path(temporary)
         env_dir = root / "venv"
-        venv.EnvBuilder(with_pip=True, system_site_packages=True).create(env_dir)
+        venv.EnvBuilder(with_pip=True).create(env_dir)
         scripts = env_dir / ("Scripts" if os.name == "nt" else "bin")
         python = scripts / ("python.exe" if os.name == "nt" else "python")
         environment = os.environ.copy()
@@ -66,8 +66,11 @@ def check_distribution(directory: Path) -> None:
         def run(*args: str | Path) -> None:
             subprocess.run([str(arg) for arg in args], cwd=root, env=environment, check=True)
 
-        run(python, "-m", "pip", "install", "--no-index", "--no-deps",
-            "--force-reinstall", wheels[0].resolve())
+        index_args: list[str | Path] = []
+        if wheelhouse is not None:
+            index_args = ["--no-index", "--find-links", wheelhouse.resolve()]
+        run(python, "-m", "pip", "install", "--only-binary=:all:",
+            *index_args, wheels[0].resolve())
         run(python, "-I", "-c",
             "import sys; from pathlib import Path; import gil_replay; "
             "assert Path(gil_replay.__file__).resolve().is_relative_to(Path(sys.prefix).resolve())")
@@ -87,4 +90,6 @@ def check_distribution(directory: Path) -> None:
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("directory", type=Path)
-    check_distribution(parser.parse_args().directory.resolve())
+    parser.add_argument("--wheelhouse", type=Path, help="Install dependencies from this local directory")
+    args = parser.parse_args()
+    check_distribution(args.directory.resolve(), args.wheelhouse)

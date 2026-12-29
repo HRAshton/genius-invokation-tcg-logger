@@ -4,6 +4,7 @@ import errno
 import hashlib
 import json
 import os
+import sys
 import tempfile
 import time
 from collections.abc import Callable
@@ -227,7 +228,7 @@ def _catalog_lock(destination: Path):
     with lock_path.open("a+b") as stream:
         while True:
             try:
-                if os.name == "nt":
+                if sys.platform == "win32":
                     import msvcrt
 
                     stream.seek(0)

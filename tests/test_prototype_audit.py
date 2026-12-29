@@ -20,6 +20,11 @@ class PrototypeAuditTests(unittest.TestCase):
         self.assertFalse(accepted)
         self.assertEqual(len(blocked), 1)
 
+    def test_release_never_accepts_prototype_exception(self):
+        accepted, blocked = classify(self.report(), release=True)
+        self.assertFalse(accepted)
+        self.assertEqual(len(blocked), 1)
+
     def test_other_advisories_and_versions_remain_blocking(self):
         for report in (self.report(identifier="CVE-other"), self.report(version="13.0.1"),
                        self.report(name="other")):
