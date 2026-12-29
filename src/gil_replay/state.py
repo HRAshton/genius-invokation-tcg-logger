@@ -29,6 +29,8 @@ def initial_state(
     state_players: dict[str, Any] = {}
     for player in players:
         player_id = str(player["id"])
+        if player_id in state_players:
+            raise ReplayError(f"Duplicate player id: {player_id}")
         roster = player.get("characters", [])
         characters = {
             str(item["id"]): _character(
@@ -38,9 +40,13 @@ def initial_state(
             )
             for item in roster
         }
+        if len(characters) != len(roster):
+            raise ReplayError(f"Duplicate character id for {player_id}")
         active = player.get("active_character")
         if active is None and characters:
             active = next(iter(characters))
+        if active is not None and active not in characters:
+            raise ReplayError(f"Unknown initial active character for {player_id}: {active}")
         state_player = {
             "id": player_id,
             "hand_count": int(player.get("hand_count", 0)),
@@ -69,6 +75,7 @@ def initial_state(
     }
     if schema_version >= 2:
         result["battle"] = {"index": 0, "total": None, "active": False}
+    validate_state(result)
     return result
 
 
