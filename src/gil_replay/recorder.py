@@ -151,6 +151,7 @@ class MatchRecorder:
         self.current_battle_round_starts = 0
         self._battle_counter = BattleCounterTracker()
         self._character_state = CharacterStateTracker(max_gap_ms=max(750, round(2000 / fps)))
+        self._last_positive_aura: dict[tuple[str, int], str] = {}
         self._field_dice = FieldDiceTracker(max_gap_ms=max(750, round(2000 / fps)))
         self._last_roster_observation_ms = -10_000
         self._identified_characters: dict[tuple[str, int], str] = {}
@@ -197,11 +198,12 @@ class MatchRecorder:
             "large card presentations and unresolved visual fingerprints",
             "field character fingerprints and catalog-backed English identities",
             "debounced HP and active slots on calibrated three-slot phone action fields",
+            "catalog-bound local energy and positive-only elemental icon observations",
         ]
         unavailable_coverage = [
             "card play without a confirmed visual identity",
             "damage and healing",
-            "HP outside the calibrated action field; energy and auras",
+            "HP outside the calibrated action field; opponent energy and complete aura sets",
             "draw and discard",
             "statuses, summons and supports",
         ]
@@ -501,6 +503,20 @@ class MatchRecorder:
 
         return {0, 1, 2}
 
+    def character_energy_capacities(self) -> tuple[int | None, ...]:
+        """Resolve pip counts from pinned catalog identities, never a default."""
+        if self.catalog is None:
+            return (None, None, None)
+        player = self.writer.state["players"][self.observer_id]
+        capacities: list[int | None] = []
+        for slot in range(3):
+            character = player["characters"].get(f"{self.observer_id}.character_{slot + 1}", {})
+            catalog_id = character.get("catalog_id")
+            entity = self.catalog.characters.get(catalog_id, {}) if isinstance(catalog_id, str) else {}
+            capacity = entity.get("max_energy")
+            capacities.append(capacity if type(capacity) is int and 1 <= capacity <= 3 else None)
+        return tuple(capacities)
+
     def record_character_state(
         self, at_ms: int, facts: tuple[CharacterFact, ...], frame: np.ndarray | None = None
     ) -> None:
@@ -517,14 +533,33 @@ class MatchRecorder:
             if character is None:
                 continue
             payload: dict[str, Any]
-            if fact.field == "active":
+            if fact.field == "aura":
+                if not isinstance(fact.value, str) or character["defeated"] is True:
+                    continue
+                aura_key = (fact.side, fact.slot)
+                if self._last_positive_aura.get(aura_key) == fact.value:
+                    continue
+                # A single icon does not establish the entire aura set.
+                # Preserve positive evidence using the existing no-op event.
+                kind = "observation_unresolved"
+                payload = {
+                    "category": "character_auras", "reason": "complete_set_unverified",
+                    "player_id": actor, "character_id": character_id,
+                    "observed_element": fact.value, "scope": "positive_only",
+                }
+            elif fact.field == "active":
                 if player["active_character"] == character_id or character["defeated"] is True:
                     continue
                 kind = "active_character_changed"
                 payload = {"player_id": actor, "character_id": character_id}
             else:
-                if character[fact.field] == fact.value:
+                if not isinstance(fact.value, int) or character[fact.field] == fact.value:
                     continue
+                if fact.field == "energy" and fact.capacity is not None:
+                    if fact.side != "player" or (
+                        self.character_energy_capacities()[fact.slot] != fact.capacity
+                    ):
+                        continue
                 maximum = character.get(f"max_{fact.field}")
                 if maximum is not None and fact.value > maximum:
                     continue
@@ -540,6 +575,8 @@ class MatchRecorder:
                 value={
                     "actor_side": fact.side, "slot": fact.slot, "field": fact.field,
                     "value": fact.value, "previous_sample_ms": previous_at_ms,
+                    **({"capacity": fact.capacity} if fact.capacity is not None else {}),
+                    **({"scope": "positive_only"} if fact.field == "aura" else {}),
                 },
                 confidence=0.8, detector="character-state-two-sample-v1",
             )
@@ -550,6 +587,8 @@ class MatchRecorder:
                 at_ms=at_ms, kind=kind, actor=actor, payload=payload,
                 confidence=0.8, evidence=[evidence],
             )
+            if fact.field == "aura" and isinstance(fact.value, str):
+                self._last_positive_aura[(fact.side, fact.slot)] = fact.value
 
     def record_character_roster(
         self,
@@ -1325,6 +1364,9 @@ class MatchRecorder:
             **common,
         )
         self._character_state.reset_side("opponent")
+        self._last_positive_aura = {
+            key: value for key, value in self._last_positive_aura.items() if key[0] != "opponent"
+        }
         opponent_keys = [key for key in self._identified_characters if key[0] == "opponent"]
         for key in opponent_keys:
             self._identified_characters.pop(key, None)

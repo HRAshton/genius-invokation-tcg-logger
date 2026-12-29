@@ -11,7 +11,7 @@ from .action_banners import observe_action_banner
 from .battle import BattleCounterDetector
 from .catalog import CardCatalog
 from .character_tracking import CharacterFact
-from .character_vision import observe_character_state
+from .character_vision import UNKNOWN_CAPACITIES, observe_character_state
 from .presence import (
     active_content_bounds,
     detect_tcg_presence,
@@ -71,6 +71,7 @@ class StreamFrameAnalyzer:
         self.next_roster_check_ms = 0
         self.next_hand_check_ms = 0
         self.expected_hand_count: int | None = 5
+        self.character_energy_capacities = UNKNOWN_CAPACITIES
         self._starting_hand_grace_until_ms = 0
         self._post_mulligan_candidate: tuple[str, ...] | None = None
         self._post_mulligan_candidate_count = 0
@@ -82,6 +83,7 @@ class StreamFrameAnalyzer:
         self.next_roster_check_ms = 0
         self.next_hand_check_ms = 0
         self.expected_hand_count = 5
+        self.character_energy_capacities = UNKNOWN_CAPACITIES
         self._starting_hand_grace_until_ms = 0
         self._post_mulligan_candidate = None
         self._post_mulligan_candidate_count = 0
@@ -240,7 +242,9 @@ class StreamFrameAnalyzer:
             and elemental_tuning is None
         ):
             phone = cv2.resize(canonical, (772, 360), interpolation=cv2.INTER_AREA)
-            character_state = observe_character_state(phone)
+            character_state = observe_character_state(
+                phone, capacities=self.character_energy_capacities,
+            )
         banner = observe_action_banner(canonical) if field_view else None
         spatial = None
         if self.spatial:

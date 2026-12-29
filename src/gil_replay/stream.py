@@ -162,6 +162,7 @@ def run_stream_logger(
                 count = recorder.writer.state["players"][observer_id]["hand_count"]
                 # Geometry detection must never turn an unknown count into zero.
                 analyzer.expected_hand_count = count
+                analyzer.character_energy_capacities = recorder.character_energy_capacities()
             analysis = analyzer.analyze(at_ms, frame)
             if geometry is not None and analysis.spatial is not None:
                 geometry.frame(at_ms, analysis.spatial)
