@@ -9,6 +9,10 @@ available branch, `fix/gil-review`, was 57 commits behind main and
 no baseline local run was available.
 The first roadmap increment at `3501c2c26834414d25dd02b332edad2c442cf892`
 passed Offline validation (run 52634811707).
+The second increment at `b7fb2d15632428c5d5638637956d37cd18ae3237`
+passed all six test jobs, distribution and mypy, but Ruff failed with
+SIM102 in the recorder (run 52638156047). This increment fixes the
+nested conditional without modifying any gate.
 
 This branch is an **incomplete Batch 1 candidate for local validation**,
 not a completed roadmap or empirical validation report. It preserves
@@ -19,14 +23,14 @@ Replay v4 and the existing CI configuration. It performs no game input.
 | Requirements | Status and remaining work |
 | --- | --- |
 | OBS-01, OBS-02 | Existing template, geometry and Catalog recognition; reuse phone widget HP glyphs and enemy recognition. Broader localization/layout coverage unverified. |
-| OBS-03, OBS-04 | Partial: stream samples the calibrated field and links changed state to timestamped ledger observations and optional proof frames. No continuous coverage during all phases or detail panels yet. |
+| OBS-03, OBS-04 | Partial: stream samples the calibrated field and links changed state to timestamped ledger observations and optional proof frames. Character HP, energy, active and aura evidence now carries calibrated sample-window envelopes and spatial links matching side, slot, field and value. No continuous coverage during all phases or detail panels yet. |
 | OBS-05–07 | New temporal confirmation, per-field abstention, no duplicate unchanged state, no combat cause attribution. Needs real sequence validation. |
 | UI-01–03 | Existing phase templates, language-neutral fallback, phone controls and numeric glyph readers; incomplete language-independent button state and phase matrix. |
-| CH-01 | HP integration for both three-slot rows in the supported context; local active/standby energy uses catalog-bound 1–3 pip geometry and existing video energy reader. Opponent energy and broader layout coverage remain unverified. |
+| CH-01 | HP integration for both three-slot rows in the supported context; both sides' active/standby energy uses catalog-bound 1–3 pip geometry and the existing video energy reader. Opponent geometry is calibrated on existing saved frames; broader layout coverage remains unverified. |
 | CH-02 | Active slot reconciliation and stable positional mapping, including explicit opponent knockout layouts. Other layouts and opponent turns not yet covered. |
 | CH-03 | Absolute observed HP=0 and positive recovery update existing defeated state; no inferred death on missing data. Full real revival sequence required. |
 | CH-04 | The existing video aura reader now supplies positive slot-bound observations on both sides. Debounced evidence is linked to a no-op unresolved observation event, never to a complete aura-set update. Multi-icon completeness and confirmed removal remain open. |
-| CH-05 | Existing Replay v4 absolute state, active-character and unresolved observation events are used, with evidence. First increment CI passed; current increment requires full validation. |
+| CH-05 | Existing Replay v4 absolute state, active-character and unresolved observation events are used, with evidence. First increment CI passed, second had a lint failure; current increment requires full validation. |
 | EQ-01–03, ST-01–03 | Existing enemy shield and equipment-related readers/tests are building blocks; continuous equipment identity, presence, status and counter reconciliation still required. |
 | FLD-01, PNL-01–04 | Existing phone object/field observation and panel classification modules are building blocks; full two-sided Replay integration, identity refinement and counters remain pending. |
 | CMB-01–03, FUS-01–02 | Replay supports combat events, but evidence-backed causal fusion is not implemented by this increment. Absolute HP changes deliberately do not emit damage or healing. |
@@ -53,15 +57,23 @@ ledger confidence is a fixed engineering convention, not a measured
 probability. Frame scaling and false-positive rates still require
 real recordings. Rapid actions between samples may be missed.
 
-For local energy, capacity comes from the pinned catalog entry of a
+For energy on either side, capacity comes from the pinned catalog entry of a
 previously identified reference slot. The adapter uses the reviewed
 active and standby pip centers; unknown capacity, defeated characters,
 ambiguous colors and flat masked regions abstain. Capacity is part of
 the temporal candidate and is checked again before emission. The
 catalog value selects the sampling geometry; it is not written as a
 visually observed maximum. Non-uniform overlays and catalog identity
-corrections need further empirical validation. No opponent pip geometry
-is assumed.
+corrections need further empirical validation. Opponent standby pips
+are sampled at y=53, active pips at y=69, with 12-pixel spacing.
+The opponent adapter requires positive living HP, unique active geometry,
+known capacity, non-flat patches and calibrated gold/brown pip colors.
+Coordinates and color means were checked directly on existing
+`5-85` and `5-40` recorded PNG fixtures; new regression tests use both.
+These are not full-match or held-out empirical checks. The evidence
+region is a conservative envelope of possible sample windows, not a
+precise object boundary; synthetic recorder calls without frames have
+no region. Optional spatial output links only matching facts.
 
 Aura matching samples the calibrated icon center for a living slot
 and its active/standby position. It confirms a single positive icon,
@@ -147,8 +159,9 @@ baseline measurements.
 
 The environment could read and write repository objects using the
 GitHub connector, but direct git clone failed because github.com could
-not be resolved. The complete working tree and binary fixtures were
-therefore unavailable for local execution. The current character tracker was copied from its Git blob and its
+not be resolved. The complete working tree and dependencies remain unavailable for
+local execution. Selected binary fixtures can be inspected through
+GitHub's connector. In the second increment the character tracker was copied from its Git blob and its
 Git object hash verified. Four isolated local Python 3.13 checks passed
 (distinct adjacent samples, conflicts/reset, capacity changes, aura
 confirmation/order). These are component checks, not a complete
