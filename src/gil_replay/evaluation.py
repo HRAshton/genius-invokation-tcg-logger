@@ -1,0 +1,312 @@
+from __future__ import annotations
+
+import hashlib
+import json
+from collections import defaultdict
+from pathlib import Path
+from typing import Any
+
+from .ledger import verify_bundle
+
+
+class EvaluationError(ValueError):
+    """The annotation dataset is unsafe or does not match its declared schema."""
+
+
+def _safe_relative(root: Path, relative: str) -> Path:
+    candidate = Path(relative)
+    if candidate.is_absolute() or ".." in candidate.parts:
+        raise EvaluationError(f"Path must stay below its root: {relative}")
+    resolved = (root / candidate).resolve()
+    if not resolved.is_relative_to(root.resolve()):
+        raise EvaluationError(f"Path escapes its root: {relative}")
+    return resolved
+
+
+def _sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _detector(kind: str) -> str:
+    if kind.startswith("battle_"):
+        return "battle"
+    if kind == "character_identified":
+        return "roster"
+    if kind == "hand_snapshot":
+        return "hand"
+    if kind == "card_played":
+        return "played_card"
+    if kind in {"cards_drawn", "card_tuned", "card_discarded"}:
+        return "hand_lifecycle"
+    return kind
+
+
+def _payload_contains(actual: Any, expected: Any) -> bool:
+    if isinstance(expected, dict):
+        return isinstance(actual, dict) and all(
+            key in actual and _payload_contains(actual[key], value)
+            for key, value in expected.items()
+        )
+    if isinstance(expected, list):
+        return (
+            isinstance(actual, list)
+            and len(actual) == len(expected)
+            and all(
+                _payload_contains(left, right) for left, right in zip(actual, expected, strict=True)
+            )
+        )
+    return actual == expected
+
+
+def _identity(event: dict[str, Any]) -> str | list[str | None] | None:
+    payload = event.get("payload", {})
+    kind = str(event.get("kind", ""))
+    if kind in {"character_identified", "card_played", "card_tuned", "card_discarded"}:
+        value = payload.get("name_en")
+        return str(value) if value else None
+    if kind == "hand_snapshot":
+        return [
+            str(card.get("match", {}).get("name_en"))
+            if isinstance(card, dict) and card.get("match", {}).get("name_en")
+            else None
+            for card in payload.get("cards", [])
+        ]
+    return None
+
+
+def _identity_score(expected: Any, actual: Any) -> tuple[int, int, bool]:
+    if isinstance(expected, list):
+        if not isinstance(actual, list) or len(actual) != len(expected):
+            total = sum(value is not None for value in expected)
+            return 0, total, False
+        scored = [
+            (left, right) for left, right in zip(expected, actual, strict=True) if left is not None
+        ]
+        correct = sum(left == right for left, right in scored)
+        return correct, len(scored), correct == len(scored)
+    if expected is None:
+        return 0, 0, True
+    return int(expected == actual), 1, expected == actual
+
+
+def _blank_metrics() -> dict[str, int]:
+    return {
+        "true_positives": 0,
+        "false_positives": 0,
+        "false_negatives": 0,
+        "identity_correct": 0,
+        "identity_expected": 0,
+        "identity_unresolved": 0,
+        "identity_predictions": 0,
+    }
+
+
+def _add_metrics(target: dict[str, int], source: dict[str, int]) -> None:
+    for key in target:
+        target[key] += source[key]
+
+
+def _finish_metrics(raw: dict[str, int]) -> dict[str, Any]:
+    tp, fp, fn = raw["true_positives"], raw["false_positives"], raw["false_negatives"]
+    precision = tp / (tp + fp) if tp + fp else None
+    recall = tp / (tp + fn) if tp + fn else None
+    identity_expected = raw["identity_expected"]
+    identity_predictions = raw["identity_predictions"]
+    return {
+        **raw,
+        "precision": round(precision, 6) if precision is not None else None,
+        "recall": round(recall, 6) if recall is not None else None,
+        "exact_name_accuracy": (
+            round(raw["identity_correct"] / identity_expected, 6) if identity_expected else None
+        ),
+        "unresolved_rate": (
+            round(raw["identity_unresolved"] / identity_predictions, 6)
+            if identity_predictions
+            else None
+        ),
+    }
+
+
+def _prediction_identity_counts(event: dict[str, Any]) -> tuple[int, int]:
+    identity = _identity(event)
+    if isinstance(identity, list):
+        return sum(value is None for value in identity), len(identity)
+    if event.get("kind") in {
+        "character_identified",
+        "card_played",
+        "card_tuned",
+        "card_discarded",
+    }:
+        return int(identity is None), 1
+    return 0, 0
+
+
+def evaluate_dataset(
+    annotations: dict[str, Any],
+    bundle_root: Path,
+    *,
+    source_root: Path | None = None,
+) -> dict[str, Any]:
+    if annotations.get("schema_version") != 1:
+        raise EvaluationError("Unsupported annotation schema_version; expected 1")
+    fixtures = annotations.get("fixtures")
+    if not isinstance(fixtures, list) or not fixtures:
+        raise EvaluationError("annotations.fixtures must be a non-empty list")
+
+    bundle_root = bundle_root.resolve()
+    source_root = source_root.resolve() if source_root is not None else None
+    integrity_errors: list[str] = []
+    semantic_errors: list[str] = []
+    warnings: list[str] = []
+    overall = _blank_metrics()
+    by_detector: dict[str, dict[str, int]] = defaultdict(_blank_metrics)
+    by_video: dict[str, dict[str, int]] = {}
+
+    for fixture in fixtures:
+        if not isinstance(fixture, dict) or not fixture.get("id"):
+            raise EvaluationError("Every fixture requires a stable id")
+        fixture_id = str(fixture["id"])
+        source = fixture.get("source", {})
+        expected_sha = str(source.get("sha256", "")).lower()
+        if len(expected_sha) != 64 or any(
+            value not in "0123456789abcdef" for value in expected_sha
+        ):
+            raise EvaluationError(f"{fixture_id}: source.sha256 must be a SHA-256 hex digest")
+        if source_root is None:
+            warnings.append(f"{fixture_id}: source hash was pinned but not checked")
+        else:
+            source_path = _safe_relative(source_root, str(source.get("file", "")))
+            if not source_path.is_file():
+                integrity_errors.append(f"{fixture_id}: source file is missing")
+            elif _sha256(source_path) != expected_sha:
+                integrity_errors.append(f"{fixture_id}: source SHA-256 mismatch")
+
+        pattern = str(fixture.get("bundle", ""))
+        _safe_relative(bundle_root, pattern)
+        bundles = sorted(path for path in bundle_root.glob(pattern) if path.is_file())
+        if len(bundles) != 1:
+            integrity_errors.append(
+                f"{fixture_id}: expected one bundle for {pattern!r}, found {len(bundles)}"
+            )
+            by_video[fixture_id] = _blank_metrics()
+            continue
+        bundle = json.loads(bundles[0].read_text(encoding="utf-8"))
+        verification = verify_bundle(bundle)
+        if not verification["valid"]:
+            integrity_errors.extend(
+                f"{fixture_id}: bundle integrity: {error}" for error in verification["errors"]
+            )
+            by_video[fixture_id] = _blank_metrics()
+            continue
+
+        expected = fixture.get("expected", {})
+        final_state = bundle.get("final_state", {})
+        if int(expected.get("round_count", -1)) != int(final_state.get("round", -2)):
+            semantic_errors.append(f"{fixture_id}: round count mismatch")
+        expected_battle = expected.get("final_battle")
+        if expected_battle and not _payload_contains(
+            final_state.get("battle", {}), expected_battle
+        ):
+            semantic_errors.append(f"{fixture_id}: final battle mismatch")
+
+        expected_events = expected.get("events", [])
+        if not isinstance(expected_events, list):
+            raise EvaluationError(f"{fixture_id}: expected.events must be a list")
+        scored_kinds = {str(item.get("kind")) for item in expected_events}
+        predictions = [
+            event for event in bundle.get("events", []) if str(event.get("kind")) in scored_kinds
+        ]
+        unused = set(range(len(predictions)))
+        fixture_metrics = _blank_metrics()
+
+        for annotation in expected_events:
+            kind = str(annotation.get("kind", ""))
+            at_ms = int(annotation.get("at_ms", 0))
+            tolerance_ms = int(annotation.get("tolerance_ms", 750))
+            actor_specified = "actor" in annotation
+            candidates = [
+                index
+                for index in unused
+                if predictions[index].get("kind") == kind
+                and abs(int(predictions[index].get("at_ms", 0)) - at_ms) <= tolerance_ms
+                and (
+                    not actor_specified
+                    or predictions[index].get("actor") == annotation.get("actor")
+                )
+                and _payload_contains(
+                    predictions[index].get("payload", {}), annotation.get("payload", {})
+                )
+            ]
+            detector = _detector(kind)
+            event_metrics = _blank_metrics()
+            if not candidates:
+                event_metrics["false_negatives"] = 1
+                semantic_errors.append(f"{fixture_id}: missing {kind} near {at_ms} ms")
+            else:
+                index = min(
+                    candidates,
+                    key=lambda value: abs(int(predictions[value]["at_ms"]) - at_ms),
+                )
+                unused.remove(index)
+                predicted = predictions[index]
+                expected_identity = annotation.get("identity")
+                correct, total, exact = _identity_score(expected_identity, _identity(predicted))
+                event_metrics["identity_correct"] = correct
+                event_metrics["identity_expected"] = total
+                unresolved, identity_predictions = _prediction_identity_counts(predicted)
+                event_metrics["identity_unresolved"] = unresolved
+                event_metrics["identity_predictions"] = identity_predictions
+                if exact:
+                    event_metrics["true_positives"] = 1
+                else:
+                    event_metrics["false_positives"] = 1
+                    event_metrics["false_negatives"] = 1
+                    semantic_errors.append(
+                        f"{fixture_id}: identity mismatch for {kind} at {at_ms} ms"
+                    )
+            _add_metrics(fixture_metrics, event_metrics)
+            _add_metrics(by_detector[detector], event_metrics)
+
+        for index in sorted(unused):
+            predicted = predictions[index]
+            extra = _blank_metrics()
+            extra["false_positives"] = 1
+            unresolved, identity_predictions = _prediction_identity_counts(predicted)
+            extra["identity_unresolved"] = unresolved
+            extra["identity_predictions"] = identity_predictions
+            _add_metrics(fixture_metrics, extra)
+            _add_metrics(by_detector[_detector(str(predicted["kind"]))], extra)
+            semantic_errors.append(
+                f"{fixture_id}: unexpected {predicted['kind']} at {predicted['at_ms']} ms"
+            )
+
+        by_video[fixture_id] = fixture_metrics
+        _add_metrics(overall, fixture_metrics)
+
+    return {
+        "valid": not integrity_errors and not semantic_errors,
+        "integrity_valid": not integrity_errors,
+        "semantic_valid": not semantic_errors,
+        "dataset_id": str(annotations.get("dataset_id", "")),
+        "integrity_errors": integrity_errors,
+        "semantic_errors": semantic_errors,
+        "warnings": warnings,
+        "metrics": {
+            "overall": _finish_metrics(overall),
+            "per_detector": {
+                key: _finish_metrics(value) for key, value in sorted(by_detector.items())
+            },
+            "per_video": {key: _finish_metrics(value) for key, value in sorted(by_video.items())},
+        },
+    }
+
+
+def load_annotations(path: Path) -> dict[str, Any]:
+    value = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(value, dict):
+        raise EvaluationError("Annotation root must be an object")
+    return value

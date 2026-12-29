@@ -1,0 +1,279 @@
+import copy
+import json
+import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from gil_replay.catalog import CardCatalog
+from gil_replay.ledger import LedgerWriter, verify_bundle
+from gil_replay.state import ReplayError
+
+
+def header(observer: str = "p1", *, schema_version: int = 1, catalog: dict | None = None) -> dict:
+    result = {
+        "schema_version": schema_version,
+        "match_id": "match-test",
+        "observer_id": observer,
+        "players": [
+            {
+                "id": "p1",
+                "hand_count": 5,
+                "deck_count": 30,
+                "characters": [{"id": "p1.c1", "max_hp": 10}],
+                "active_character": "p1.c1",
+            },
+            {
+                "id": "p2",
+                "hand_count": 5,
+                "deck_count": 30,
+                "characters": [{"id": "p2.c1", "max_hp": 10}],
+                "active_character": "p2.c1",
+            },
+        ],
+    }
+    if catalog is not None:
+        result["catalog"] = catalog
+    return result
+
+
+class LedgerTests(unittest.TestCase):
+    def test_hand_snapshot_can_reconcile_observed_count(self) -> None:
+        writer = LedgerWriter(header(schema_version=3))
+        writer.append(
+            at_ms=1000,
+            kind="hand_snapshot",
+            actor="p1",
+            payload={"stage": "action_field", "observed_count": 7, "cards": []},
+            visibility="private",
+        )
+        self.assertEqual(writer.state["players"]["p1"]["hand_count"], 7)
+
+    def test_tuned_card_is_removed_from_candidate_only_visible_hand(self) -> None:
+        writer = LedgerWriter(header(schema_version=3))
+        writer.append(
+            at_ms=1000,
+            kind="hand_snapshot",
+            actor="p1",
+            payload={
+                "stage": "action_field",
+                "observed_count": 5,
+                "cards": [
+                    {
+                        "slot": 0,
+                        "candidates": [{"entity_id": "card.tuned", "name_en": "Tuned card"}],
+                    }
+                ],
+            },
+            visibility="private",
+        )
+        writer.append(
+            at_ms=2000,
+            kind="card_tuned",
+            actor="p1",
+            payload={"card_id": "card.tuned", "name_en": "Tuned card", "count": 1},
+            visibility="private",
+        )
+        self.assertEqual(writer.state["players"]["p1"]["hand_count"], 4)
+        self.assertEqual(writer.state["players"]["p1"]["visible_hand"], [])
+
+    def test_unresolved_tuning_changes_count_without_guessing_visible_identity(self) -> None:
+        writer = LedgerWriter(header(schema_version=3))
+        writer.append(
+            at_ms=1000,
+            kind="hand_snapshot",
+            actor="p1",
+            payload={
+                "stage": "action_field",
+                "observed_count": 5,
+                "cards": [{"slot": 0, "candidates": [{"entity_id": "maybe"}]}],
+            },
+            visibility="private",
+        )
+        writer.append(
+            at_ms=2000,
+            kind="card_tuned",
+            actor="p1",
+            payload={"count": 1, "identity_status": "unresolved"},
+            visibility="private",
+        )
+        self.assertEqual(writer.state["players"]["p1"]["hand_count"], 4)
+        self.assertEqual(len(writer.state["players"]["p1"]["visible_hand"]), 1)
+
+    def test_confirmed_tuning_does_not_double_decrement_reconciled_hand(self) -> None:
+        writer = LedgerWriter(header(schema_version=3))
+        writer.append(
+            at_ms=1000,
+            kind="hand_snapshot",
+            actor="p1",
+            payload={"stage": "action_field", "observed_count": 4, "cards": []},
+            visibility="private",
+        )
+        writer.append(
+            at_ms=900,
+            kind="card_tuned",
+            actor="p1",
+            payload={"count": 1, "state_already_reconciled": True},
+            visibility="private",
+        )
+        self.assertEqual(writer.state["players"]["p1"]["hand_count"], 4)
+
+    def build_bundle(self, observer: str = "p1") -> dict:
+        writer = LedgerWriter(header(observer))
+        evidence = writer.observe(
+            at_ms=1000,
+            kind="phase",
+            value="roll",
+            confidence=0.99,
+            detector="test",
+        )
+        writer.append(
+            at_ms=1000,
+            kind="round_started",
+            actor=None,
+            payload={"round": 1, "phase": "roll"},
+            evidence=[evidence],
+        )
+        writer.append(
+            at_ms=2000,
+            kind="dice_rolled",
+            actor="p1",
+            payload={"faces": ["pyro", "hydro", "omni"]},
+            visibility="private",
+        )
+        writer.append(
+            at_ms=3000,
+            kind="damage",
+            actor="p1",
+            payload={
+                "target_player": "p2",
+                "target_character": "p2.c1",
+                "amount": 3,
+                "element": "pyro",
+            },
+        )
+        return writer.bundle()
+
+    def test_bundle_reduces_and_verifies(self) -> None:
+        bundle = self.build_bundle()
+        verification = verify_bundle(bundle)
+        self.assertTrue(verification["valid"], verification["errors"])
+        self.assertEqual(
+            verification["final_state"]["players"]["p2"]["characters"]["p2.c1"]["hp"], 7
+        )
+
+    def test_tampering_breaks_hash_chain(self) -> None:
+        bundle = self.build_bundle()
+        tampered = copy.deepcopy(bundle)
+        tampered["events"][2]["payload"]["amount"] = 9
+        verification = verify_bundle(tampered)
+        self.assertFalse(verification["valid"])
+        self.assertTrue(any("mismatch" in error for error in verification["errors"]))
+
+    def test_schema_three_card_play_records_catalog_type(self) -> None:
+        manifest = {
+            "schema_version": 2,
+            "catalog_id": "test-catalog",
+            "game_version": "6.2",
+            "revision": "abc123",
+            "source": {},
+            "cards": [
+                {
+                    "id": "card.food",
+                    "names": {"en": "Test Food"},
+                    "card_type": "event",
+                    "card_subtypes": ["food"],
+                    "cost": {"unaligned": 1},
+                }
+            ],
+        }
+        with TemporaryDirectory(dir=Path(__file__).parent) as temporary:
+            path = Path(temporary) / "catalog.json"
+            path.write_text(json.dumps(manifest), encoding="utf-8")
+            catalog = CardCatalog.load(path)
+            writer = LedgerWriter(header(schema_version=3, catalog=catalog.summary()))
+            writer.append(
+                at_ms=1000,
+                kind="hand_snapshot",
+                actor="p1",
+                payload={
+                    "stage": "test",
+                    "cards": [
+                        {
+                            "slot": 0,
+                            "match": {
+                                "entity_id": "card.food",
+                                "name_en": "Test Food",
+                            },
+                        }
+                    ],
+                },
+                visibility="private",
+            )
+            writer.append_card_played(
+                at_ms=2500,
+                actor="p1",
+                card_id="card.food",
+                catalog=catalog,
+                extra_payload={"target_character": "p1.c1"},
+            )
+            bundle = writer.bundle()
+        event = next(item for item in bundle["events"] if item["kind"] == "card_played")
+        self.assertEqual(bundle["schema_version"], 3)
+        self.assertEqual(event["payload"]["card_type"], "event")
+        self.assertEqual(event["payload"]["card_subtypes"], ["food"])
+        self.assertEqual(bundle["final_state"]["players"]["p1"]["hand_count"], 4)
+        self.assertEqual(bundle["final_state"]["players"]["p1"]["visible_hand"], [])
+        self.assertEqual(
+            bundle["final_state"]["players"]["p1"]["played_cards"][0]["card_id"],
+            "card.food",
+        )
+        self.assertTrue(verify_bundle(bundle)["valid"])
+
+    def test_schema_three_rejects_card_play_without_type(self) -> None:
+        writer = LedgerWriter(
+            header(
+                schema_version=3,
+                catalog={
+                    "catalog_id": "test",
+                    "game_version": "6.2",
+                    "revision": "abc",
+                },
+            )
+        )
+        with self.assertRaises(ReplayError):
+            writer.append(
+                at_ms=1000,
+                kind="card_played",
+                actor="p1",
+                payload={"card_id": "x", "count": 1},
+            )
+
+    def test_schema_three_rejects_card_catalog_revision_mismatch(self) -> None:
+        catalog_header = {
+            "catalog_id": "test",
+            "game_version": "6.2",
+            "revision": "header-revision",
+        }
+        writer = LedgerWriter(header(schema_version=3, catalog=catalog_header))
+        with self.assertRaises(ReplayError):
+            writer.append(
+                at_ms=1000,
+                kind="card_played",
+                actor="p1",
+                payload={
+                    "card_id": "x",
+                    "card_type": "support",
+                    "card_subtypes": ["location"],
+                    "count": 1,
+                    "catalog_ref": {
+                        "catalog_id": "test",
+                        "game_version": "6.2",
+                        "revision": "different-revision",
+                        "record_sha256": "0" * 64,
+                    },
+                },
+            )
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,188 @@
+# Genius Invokation Logger - one-sided stream prototype
+
+Version 1.0.0rc1 is a screen-only logger for uninterrupted Genius Invokation TCG
+matches. It reads frames through FFmpeg; it does not inspect game memory,
+inject code, or control the game.
+
+Implemented now:
+
+- automatic match start/end detection with temporal debounce;
+- local recordings and any direct live-media source supported by FFmpeg;
+- letterbox removal and automatic calibration of common centered crops;
+- incremental NDJSON journal while the source is running;
+- one sealed `*.gil.json` file per detected match;
+- phase screens, own starting-hand choices/fingerprints, own dice and rerolls,
+  one-second action-field dice snapshots, and own victory result on the
+  supplied English 1920x888 fixture;
+- context-aware round counting and separate `Battle X/Y` state;
+- language-independent numeric counter recognition: only fixed-position `X/Y`
+  glyphs are read, never the localized word beside them;
+- integrity verification and explicit detector-confidence/evidence fields.
+- portable proof packages with `report.html`, key redacted frames, a copy of
+  the sealed log, and a hash manifest.
+- locale-independent field-character fingerprints and optional catalog-backed
+  English identities, reset independently for each battle;
+- temporally deduplicated large-card presentations on both board sides, with
+  resolution followups and unresolved candidates retained instead of guessed
+  card plays;
+- stable local Action Hand snapshots with catalog-backed identities, detected
+  draws, elemental tuning, and explicitly unresolved unexplained removals;
+- session summaries with analyzed-frame/media/elapsed counts, effective FPS,
+  processing realtime factor, peak RSS, and pinned catalog provenance.
+
+`card_played` is automatic only when the presentation and a unique catalog
+visual identity are both confirmed. Without a visual index, the same frame is
+stored as `observation_unresolved` with its fingerprint and candidates. Damage,
+HP/energy, character switches, generic discards and effects are not yet
+automatic. Schema 3
+requires every confirmed card's catalog-derived English name, `card_type`, and
+`card_subtypes`; the log never guesses them from localized card text.
+
+## Local catalog
+
+The source checkout uses `catalog/local-snapshot/snapshot.catalog.json` and
+its visual index by default. Gaja can read the same catalog through
+`gil_replay.local_catalog`. The snapshot has an unknown game version.
+Set `GIL_LOCAL_CATALOG_DIR` to use a different copy of that snapshot.
+Use `--catalog` with a separately built GIL manifest to select another catalog
+for a logging run. The local snapshot and artwork are excluded from wheels.
+
+## Requirements
+
+- Python 3.11+
+- `ffmpeg` and `ffprobe` on `PATH`
+- optional `tesseract` on `PATH` to supplement image-only `1/2` and `2/2`
+  battle-counter recognition
+
+Install the package in a virtual environment:
+
+```bash
+python -m venv .venv
+. .venv/bin/activate
+python -m pip install -e .
+```
+
+On Windows PowerShell, activation is `.venv\Scripts\Activate.ps1`.
+
+## Real-time logger
+
+Use a direct stream/media URL:
+
+```bash
+gil-logger stream "https://host/path/direct-stream.m3u8" \
+  --out artifacts/live-session --observer-id player
+```
+
+On Windows, live desktop capture is supported directly with FFmpeg's `gdigrab`:
+
+```bash
+gil-logger stream desktop --out artifacts/live-session --observer-id player
+```
+
+Or test the same capture loop on a recording:
+
+```bash
+gil-logger stream /path/to/game.mkv \
+  --out artifacts/test-session --observer-id player
+```
+
+Add `--realtime` only when a local file should be throttled to its original
+wall-clock speed. Direct web-page URLs are not resolved; pass an FFmpeg-readable
+media manifest, RTMP/SRT source, capture-device source, or local recording.
+
+Supported release platforms are 64-bit Windows 10/11 and current 64-bit Linux
+distributions with Python 3.11, 3.12, or 3.13 and FFmpeg 6 or newer. Other
+platforms may work but are not release-gated.
+
+The output directory receives:
+
+- `<session>.ndjson` - append-only records written during recognition;
+- `<session>-match-0001.gil.json` - finalized one-sided match log;
+- `<session>-match-0001.proof/report.html` plus `frames/` and `manifest.json` -
+  portable key-moment evidence retained directly from the live decoder;
+- `<session>.summary.json` - list of detected matches.
+
+Proof capture is enabled by default and does not retain the complete live video.
+The manifest instead records a digest of the decoded frames processed during
+the detected match and hashes every retained proof frame. Use
+`--no-proof-report` only when no screenshots may be written.
+
+Default boundary logic is intentionally based on uninterrupted matches:
+
+- field present for 1 second -> start;
+- field absent for 4 seconds -> end;
+- `Victory` -> immediate end;
+- non-card gameplay between matches remains `OUTSIDE` and is ignored.
+
+The four-second exit delay absorbs full-screen TCG animations found in the
+sample. Tune it with `--enter-ms`, `--exit-ms`, `--enter-score`, and
+`--exit-score` only after collecting a failing fixture.
+
+Within a match, `Reroll` starts a new round only after setup/end phase. The same
+screen during Action Phase is logged as `action_effect` and does not increment
+the round. Battle transitions are independent: `Battle 1/2 -> 2/2` may occur
+inside an already active round.
+
+## Cropped sources
+
+Common centered crops are calibrated from a recognized phase screen and mapped
+back to canonical UI coordinates. The sample also passes after a centered crop
+from 1920x888 to 1440x800. A region removed by the crop cannot be logged: for
+example, cutting off the bottom edge removes the `End Phase` indicator. Keep HP,
+cards, counters and dice visible if future detectors must read them.
+
+## Offline tools
+
+`auto-log` processes one known recording without real-time session splitting;
+`inspect` creates a broad diagnostic report; `proof-report` creates a compact
+audit package from semantic evidence links; `verify` checks a finished log;
+`proof-verify` checks every package file and optionally the original video;
+`catalog-check` validates an external versioned card-data manifest. Use
+`catalog-import` converts current-version English TCG data into a pinned local
+`*.catalog.json`. The recommended public metadata source is
+[`theBowja/genshin-db`](https://github.com/theBowja/genshin-db), which provides
+English action-card, character-card, and embedded skill records with stable
+numeric IDs. Normal logging does not take a game-version CLI option: the
+catalog revision in the log is the authority.
+
+```bash
+gil-logger auto-log /path/to/game.mkv --out artifacts/match.gil.json
+gil-logger verify artifacts/match.gil.json
+gil-logger proof-report artifacts/match.gil.json \
+  --video /path/to/game.mkv --out artifacts/match-proof
+gil-logger proof-verify artifacts/match-proof --video /path/to/game.mkv
+gil-logger catalog-check catalog/example.catalog.json
+gil-logger evaluate golden/release-1.0.0-p0.json /path/to/bundles --sources /path/to/videos
+```
+
+The proof directory contains `report.html`, `frames/*.jpg`, `match.gil.json`,
+and `manifest.json`. Open `report.html` directly; it has no network or server
+dependency. Keep or transfer the directory as one unit. By default player-name,
+UID and other edge regions are blacked out. `--no-redact` is an explicit opt-out.
+
+The manifest records SHA-256 for the source video, HTML, copied log and every
+frame. Therefore the original video may be removed after generation while the
+selected visual evidence remains reviewable. Hashes expose later file changes;
+without an external signature they do not establish who created the recording.
+
+## Tests
+
+```bash
+PYTHONPATH=src python -m unittest discover -s tests -v
+```
+
+The package does not contain the source recording. See
+`docs/automatic-recognition.md`, `docs/event-format.md`, and
+`docs/proof-report.md` for operation and integrity limits. See
+`docs/dice-recognition.md` for the two dice classifiers and
+`docs/coverage-matrix.md` for the complete extraction roadmap. See
+`docs/current-data-pack.md` for current English names and visual indexing, and
+`docs/validation-2026-08-30.md` for the six-file regression run. See
+`docs/initial-debug-report.md` for the current evidence and limitations.
+Generated reference outputs are under `artifacts/sample-1/`.
+
+The project code is distributed under the MIT License in `LICENSE`; dependency
+and game trademark notices are in `THIRD_PARTY_NOTICES.md`. Downloaded catalogs
+and artwork remain external user cache data and are not included in release
+artifacts. See `docs/security-and-privacy.md`, `docs/support.md`, and
+`docs/release-checklist.md` for the release contract.

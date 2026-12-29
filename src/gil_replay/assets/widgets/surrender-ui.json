@@ -1,0 +1,57 @@
+{
+  "source": "Gaja live capture 772x360, Russian UI; manually verified menu and surrender dialog",
+  "boxes": {
+    "surrender_menu": [
+      [
+        704,
+        6,
+        29,
+        27
+      ],
+      [
+        530,
+        13,
+        156,
+        22
+      ],
+      [
+        530,
+        69,
+        156,
+        21
+      ],
+      [
+        530,
+        97,
+        156,
+        21
+      ]
+    ],
+    "surrender_confirm": [
+      [
+        307,
+        66,
+        158,
+        24
+      ],
+      [
+        272,
+        156,
+        228,
+        25
+      ],
+      [
+        225,
+        257,
+        153,
+        27
+      ],
+      [
+        394,
+        257,
+        154,
+        27
+      ]
+    ]
+  }
+}

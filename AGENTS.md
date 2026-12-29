@@ -1,0 +1,3 @@
+# GIL
+
+Own recognition, catalog and replay. Inputs are frames and evidence; outputs are observations with uncertainty. Keep unknowns unknown. Never import Gaja or perform gameplay input from recognition code. Prefer shared catalog-based recognition and recorded regression frames over per-card special cases. Record the frame and expected observation for reproducible incidents. Batch fixes after play and run focused tests while developing. See [integration](LIVE_INTEGRATION.md). Run GIL tests from this directory with `PYTHONPATH=src` (set `$env:PYTHONPATH = 'src'` in PowerShell) and `python -B -m unittest discover -s tests -q`, or use the root test command before committing.

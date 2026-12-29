@@ -1,0 +1,324 @@
+from __future__ import annotations
+
+from copy import deepcopy
+from typing import Any
+
+from .catalog import CatalogError, validate_card_play_payload
+
+
+class ReplayError(ValueError):
+    pass
+
+
+def _character(character_id: str, max_hp: int = 10, max_energy: int = 3) -> dict[str, Any]:
+    return {
+        "id": character_id,
+        "hp": max_hp,
+        "max_hp": max_hp,
+        "energy": 0,
+        "max_energy": max_energy,
+        "defeated": False,
+        "auras": [],
+        "statuses": {},
+    }
+
+
+def initial_state(
+    match_id: str, players: list[dict[str, Any]], *, schema_version: int = 1
+) -> dict[str, Any]:
+    state_players: dict[str, Any] = {}
+    for player in players:
+        player_id = str(player["id"])
+        roster = player.get("characters", [])
+        characters = {
+            str(item["id"]): _character(
+                str(item["id"]),
+                int(item.get("max_hp", 10)),
+                int(item.get("max_energy", 3)),
+            )
+            for item in roster
+        }
+        active = player.get("active_character")
+        if active is None and characters:
+            active = next(iter(characters))
+        state_player = {
+            "id": player_id,
+            "hand_count": int(player.get("hand_count", 0)),
+            "deck_count": int(player.get("deck_count", 30)),
+            "dice": {},
+            "dice_total": 0,
+            "active_character": active,
+            "characters": characters,
+            "combat_statuses": {},
+            "summons": {},
+            "supports": {},
+            "ended_round": False,
+        }
+        if schema_version >= 3:
+            state_player["played_cards"] = []
+            state_player["visible_hand"] = []
+        state_players[player_id] = state_player
+    result = {
+        "schema_version": schema_version,
+        "match_id": match_id,
+        "round": 0,
+        "phase": "setup",
+        "priority_player": None,
+        "winner": None,
+        "players": state_players,
+    }
+    if schema_version >= 2:
+        result["battle"] = {"index": 0, "total": None, "active": False}
+    return result
+
+
+def _player(state: dict[str, Any], player_id: str) -> dict[str, Any]:
+    try:
+        return state["players"][player_id]
+    except KeyError as error:
+        raise ReplayError(f"Unknown player: {player_id}") from error
+
+
+def _resolve_character(player: dict[str, Any], character_id: str | None) -> dict[str, Any]:
+    resolved = character_id
+    if not resolved or resolved == "active":
+        resolved = player.get("active_character")
+    if not resolved:
+        resolved = "unknown_active"
+        player["active_character"] = resolved
+    if resolved not in player["characters"]:
+        player["characters"][resolved] = _character(resolved)
+    return player["characters"][resolved]
+
+
+def _set_collection_item(collection: dict[str, Any], payload: dict[str, Any]) -> None:
+    item_id = str(payload["id"])
+    if payload.get("removed"):
+        collection.pop(item_id, None)
+        return
+    collection[item_id] = deepcopy(payload.get("value", {}))
+
+
+def apply_event(state: dict[str, Any], event: dict[str, Any]) -> dict[str, Any]:
+    """Apply one canonical event and return a new deterministic state."""
+    result = deepcopy(state)
+    kind = event["kind"]
+    payload = event.get("payload", {})
+    actor = event.get("actor")
+
+    if kind == "match_started":
+        return result
+    if kind == "battle_started":
+        result.setdefault("battle", {})
+        result["battle"].update(
+            {
+                "index": int(payload["index"]),
+                "total": int(payload["total"]) if payload.get("total") is not None else None,
+                "active": True,
+            }
+        )
+    elif kind == "battle_counter_observed":
+        result.setdefault("battle", {})
+        result["battle"].update(
+            {
+                "index": int(payload["index"]),
+                "total": int(payload["total"]),
+                "active": True,
+            }
+        )
+    elif kind == "battle_ended":
+        result.setdefault("battle", {})
+        result["battle"]["active"] = False
+    elif kind == "phase_changed":
+        result["phase"] = str(payload["phase"])
+    elif kind == "round_started":
+        result["round"] = int(payload["round"])
+        result["phase"] = str(payload.get("phase", "roll"))
+        for player in result["players"].values():
+            player["ended_round"] = False
+    elif kind == "turn_started":
+        result["priority_player"] = str(payload.get("player_id", actor))
+        result["phase"] = str(payload.get("phase", "action"))
+    elif kind in {"mulligan_selected", "dice_reroll_selected", "observation_unresolved"}:
+        pass
+    elif kind == "character_identified":
+        player = _player(result, str(actor))
+        slot = int(payload["slot"])
+        characters = list(player["characters"].values())
+        if slot < 0 or slot >= len(characters):
+            raise ReplayError(f"Invalid character slot: {slot}")
+        characters[slot]["catalog_id"] = str(payload["character_id"])
+        characters[slot]["name_en"] = str(payload["name_en"])
+    elif kind == "character_roster_reset":
+        player = _player(result, str(actor))
+        for character in player["characters"].values():
+            character.pop("catalog_id", None)
+            character.pop("name_en", None)
+    elif kind == "hand_snapshot":
+        player = _player(result, str(actor))
+        player["visible_hand"] = deepcopy(list(payload.get("cards", [])))
+        if payload.get("observed_count") is not None:
+            player["hand_count"] = int(payload["observed_count"])
+    elif kind == "cards_drawn":
+        player = _player(result, str(actor))
+        count = int(payload["count"])
+        player["hand_count"] += count
+        player["deck_count"] -= count
+    elif kind == "card_played":
+        player = _player(result, str(actor))
+        if int(result.get("schema_version", 1)) >= 3:
+            try:
+                validate_card_play_payload(payload)
+            except CatalogError as error:
+                raise ReplayError(str(error)) from error
+            player["played_cards"].append(
+                {
+                    "at_ms": int(event["at_ms"]),
+                    "card_id": str(payload["card_id"]),
+                    "name_en": str(payload.get("name_en", "")),
+                    "card_type": str(payload["card_type"]),
+                    "card_subtypes": [str(value) for value in payload["card_subtypes"]],
+                    "count": int(payload.get("count", 1)),
+                }
+            )
+        count = int(payload.get("count", 1))
+        player["hand_count"] -= count
+        card_id = str(payload.get("card_id", ""))
+        visible_hand = list(player.get("visible_hand", []))
+        for index, card in enumerate(visible_hand):
+            match = card.get("match", {}) if isinstance(card, dict) else {}
+            candidate_ids = (
+                {
+                    str(candidate.get("entity_id", ""))
+                    for candidate in card.get("candidates", [])
+                    if isinstance(candidate, dict)
+                }
+                if isinstance(card, dict)
+                else set()
+            )
+            if str(match.get("entity_id", "")) == card_id or card_id in candidate_ids:
+                del visible_hand[index]
+                break
+        player["visible_hand"] = visible_hand
+    elif kind in {"card_discarded", "card_tuned"}:
+        player = _player(result, str(actor))
+        count = int(payload.get("count", 1))
+        if not payload.get("state_already_reconciled", False):
+            player["hand_count"] -= count
+        card_id = str(payload.get("card_id", ""))
+        visible_hand = list(player.get("visible_hand", []))
+        if card_id:
+            for index, card in enumerate(visible_hand):
+                if not isinstance(card, dict):
+                    continue
+                match = card.get("match", {})
+                candidate_ids = {
+                    str(candidate.get("entity_id", ""))
+                    for candidate in card.get("candidates", [])
+                    if isinstance(candidate, dict)
+                }
+                if str(match.get("entity_id", "")) == card_id or card_id in candidate_ids:
+                    del visible_hand[index]
+                    break
+        player["visible_hand"] = visible_hand
+    elif kind == "card_created":
+        player = _player(result, str(actor))
+        player["hand_count"] += int(payload.get("count", 1))
+    elif kind in {"dice_rolled", "dice_pool_set", "dice_pool_observed"}:
+        player = _player(result, str(actor))
+        faces = [str(face) for face in payload.get("faces", [])]
+        counts: dict[str, int] = {}
+        for face in faces:
+            counts[face] = counts.get(face, 0) + 1
+        player["dice"] = counts
+        player["dice_total"] = int(payload.get("count", len(faces)))
+    elif kind == "dice_spent":
+        player = _player(result, str(actor))
+        faces = [str(face) for face in payload.get("faces", [])]
+        amount = int(payload.get("count", len(faces)))
+        player["dice_total"] -= amount
+        for face in faces:
+            player["dice"][face] = player["dice"].get(face, 0) - 1
+            if player["dice"][face] == 0:
+                del player["dice"][face]
+    elif kind == "dice_generated":
+        player = _player(result, str(actor))
+        faces = [str(face) for face in payload.get("faces", [])]
+        player["dice_total"] += int(payload.get("count", len(faces)))
+        for face in faces:
+            player["dice"][face] = player["dice"].get(face, 0) + 1
+    elif kind in {"damage", "healing"}:
+        target_player = _player(result, str(payload["target_player"])).copy()
+        # Reattach the copied player only after resolving its character.
+        character = _resolve_character(target_player, payload.get("target_character"))
+        amount = int(payload["amount"])
+        if kind == "damage":
+            character["hp"] = max(0, character["hp"] - amount)
+        else:
+            character["hp"] = min(character["max_hp"], character["hp"] + amount)
+        character["defeated"] = character["hp"] == 0
+        result["players"][str(payload["target_player"])] = target_player
+    elif kind == "energy_changed":
+        player = _player(result, str(payload["player_id"]))
+        character = _resolve_character(player, payload.get("character_id"))
+        if "value" in payload:
+            character["energy"] = int(payload["value"])
+        else:
+            character["energy"] += int(payload["delta"])
+    elif kind == "active_character_changed":
+        player = _player(result, str(payload.get("player_id", actor)))
+        character_id = str(payload["character_id"])
+        _resolve_character(player, character_id)
+        player["active_character"] = character_id
+    elif kind == "auras_set":
+        player = _player(result, str(payload["player_id"]))
+        character = _resolve_character(player, payload.get("character_id"))
+        character["auras"] = sorted({str(value) for value in payload.get("auras", [])})
+    elif kind == "character_status_set":
+        player = _player(result, str(payload["player_id"]))
+        character = _resolve_character(player, payload.get("character_id"))
+        _set_collection_item(character["statuses"], payload)
+    elif kind == "combat_status_set":
+        player = _player(result, str(payload["player_id"]))
+        _set_collection_item(player["combat_statuses"], payload)
+    elif kind == "summon_set":
+        player = _player(result, str(payload["player_id"]))
+        _set_collection_item(player["summons"], payload)
+    elif kind == "support_set":
+        player = _player(result, str(payload["player_id"]))
+        _set_collection_item(player["supports"], payload)
+    elif kind == "round_ended":
+        player = _player(result, str(payload.get("player_id", actor)))
+        player["ended_round"] = True
+    elif kind == "match_ended":
+        result["winner"] = payload.get("winner")
+        result["phase"] = "finished"
+    else:
+        raise ReplayError(f"Unsupported event kind: {kind}")
+
+    validate_state(result)
+    return result
+
+
+def validate_state(state: dict[str, Any]) -> None:
+    if int(state["round"]) < 0:
+        raise ReplayError("Round cannot be negative")
+    battle = state.get("battle")
+    if battle is not None:
+        index = int(battle.get("index", 0))
+        total = battle.get("total")
+        if index < 0 or (battle.get("active") and index < 1):
+            raise ReplayError("Invalid battle index")
+        if total is not None and (int(total) < 1 or index > int(total)):
+            raise ReplayError("Invalid battle total")
+    for player_id, player in state["players"].items():
+        for key in ("hand_count", "deck_count", "dice_total"):
+            if int(player[key]) < 0:
+                raise ReplayError(f"{player_id}.{key} cannot be negative")
+        if sum(player["dice"].values()) > player["dice_total"]:
+            raise ReplayError(f"Known dice exceed total dice for {player_id}")
+        for character in player["characters"].values():
+            if not 0 <= int(character["hp"]) <= int(character["max_hp"]):
+                raise ReplayError(f"Invalid HP for {player_id}.{character['id']}")
+            if not 0 <= int(character["energy"]) <= int(character["max_energy"]):
+                raise ReplayError(f"Invalid energy for {player_id}.{character['id']}")

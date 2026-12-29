@@ -1,0 +1,48 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://example.invalid/gil/catalog.schema.json",
+  "title": "Genius Invokation Logger entity catalog",
+  "type": "object",
+  "required": ["schema_version", "catalog_id", "game_version", "revision", "source", "cards", "characters", "skills"],
+  "properties": {
+    "schema_version": {"const": 2},
+    "format": {"const": "gil-entity-catalog"},
+    "catalog_id": {"type": "string", "minLength": 1},
+    "game_version": {"type": "string", "minLength": 1},
+    "revision": {"type": "string", "minLength": 1},
+    "source": {
+      "type": "object",
+      "required": ["name", "url", "license", "data_locale"],
+      "properties": {
+        "name": {"type": "string", "minLength": 1},
+        "url": {"type": "string", "format": "uri"},
+        "license": {"type": "string", "minLength": 1},
+        "data_locale": {"const": "English"}
+      },
+      "additionalProperties": true
+    },
+    "cards": {"type": "array", "items": {"$ref": "#/$defs/entity"}},
+    "characters": {"type": "array", "items": {"$ref": "#/$defs/entity"}},
+    "skills": {"type": "array", "items": {"$ref": "#/$defs/entity"}}
+  },
+  "$defs": {
+    "entity": {
+      "type": "object",
+      "required": ["id", "names"],
+      "properties": {
+        "id": {"type": ["string", "integer"]},
+        "names": {
+          "type": "object",
+          "required": ["en"],
+          "properties": {"en": {"type": "string", "minLength": 1}},
+          "additionalProperties": {"type": "string"}
+        },
+        "image_asset": {"type": ["string", "null"]},
+        "image_sha256": {"type": ["string", "null"], "pattern": "^[0-9a-f]{64}$"},
+        "visual_hash": {"type": ["string", "null"], "pattern": "^[0-9a-f]{16}$"}
+      },
+      "additionalProperties": true
+    }
+  },
+  "additionalProperties": true
+}

@@ -1,0 +1,17 @@
+{
+  "schema_version": 2,
+  "$schema": "./catalog.schema.json",
+  "format": "gil-entity-catalog",
+  "catalog_id": "example-empty",
+  "game_version": "current",
+  "revision": "replace-with-pinned-upstream-commit",
+  "source": {
+    "name": "theBowja/genshin-db",
+    "url": "https://github.com/theBowja/genshin-db",
+    "license": "MIT",
+    "data_locale": "English"
+  },
+  "cards": [],
+  "characters": [],
+  "skills": []
+}
