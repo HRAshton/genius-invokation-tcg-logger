@@ -15,6 +15,7 @@ import numpy as np
 from .atomic_files import atomic_write_bytes
 from .boundaries import BoundaryEvent
 from .catalog import CardCatalog
+from .character_tracking import CharacterFact, CharacterStateTracker
 from .hand_identity import (
     aggregate_action_hand_observations,
     reconcile_action_hand,
@@ -149,6 +150,7 @@ class MatchRecorder:
         self.current_battle_total: int | None = None
         self.current_battle_round_starts = 0
         self._battle_counter = BattleCounterTracker()
+        self._character_state = CharacterStateTracker(max_gap_ms=max(750, round(2000 / fps)))
         self._field_dice = FieldDiceTracker(max_gap_ms=max(750, round(2000 / fps)))
         self._last_roster_observation_ms = -10_000
         self._identified_characters: dict[tuple[str, int], str] = {}
@@ -194,11 +196,12 @@ class MatchRecorder:
             "own victory result",
             "large card presentations and unresolved visual fingerprints",
             "field character fingerprints and catalog-backed English identities",
+            "debounced HP and active slots on calibrated three-slot phone action fields",
         ]
         unavailable_coverage = [
             "card play without a confirmed visual identity",
             "damage and healing",
-            "HP and energy",
+            "HP outside the calibrated action field; energy and auras",
             "draw and discard",
             "statuses, summons and supports",
         ]
@@ -497,6 +500,56 @@ class MatchRecorder:
             return {0, 1}
 
         return {0, 1, 2}
+
+    def record_character_state(
+        self, at_ms: int, facts: tuple[CharacterFact, ...], frame: np.ndarray | None = None
+    ) -> None:
+        if self.closed:
+            return
+        previous_at_ms = self._character_state.previous_at_ms
+        confirmed = self._character_state.push(at_ms, facts)
+        proof_saved = False
+        for fact in confirmed:
+            actor = self.observer_id if fact.side == "player" else self.opponent_id
+            player = self.writer.state["players"][actor]
+            character_id = f"{actor}.character_{fact.slot + 1}"
+            character = player["characters"].get(character_id)
+            if character is None:
+                continue
+            payload: dict[str, Any]
+            if fact.field == "active":
+                if player["active_character"] == character_id or character["defeated"] is True:
+                    continue
+                kind = "active_character_changed"
+                payload = {"player_id": actor, "character_id": character_id}
+            else:
+                if character[fact.field] == fact.value:
+                    continue
+                maximum = character.get(f"max_{fact.field}")
+                if maximum is not None and fact.value > maximum:
+                    continue
+                kind = "character_state_observed"
+                payload = {
+                    "player_id": actor, "character_id": character_id, fact.field: fact.value,
+                }
+            if not proof_saved:
+                self.record_proof_frame(at_ms, frame)
+                proof_saved = True
+            evidence = self.writer.observe(
+                at_ms=at_ms, kind="character_state",
+                value={
+                    "actor_side": fact.side, "slot": fact.slot, "field": fact.field,
+                    "value": fact.value, "previous_sample_ms": previous_at_ms,
+                },
+                confidence=0.8, detector="character-state-two-sample-v1",
+            )
+            self._journal("observation", at_ms, {
+                "match_id": self.match_id, "kind": "character_state", "evidence": evidence,
+            })
+            self._append(
+                at_ms=at_ms, kind=kind, actor=actor, payload=payload,
+                confidence=0.8, evidence=[evidence],
+            )
 
     def record_character_roster(
         self,
@@ -1271,6 +1324,7 @@ class MatchRecorder:
             payload={"battle_index": index, "reason": "new_battle"},
             **common,
         )
+        self._character_state.reset_side("opponent")
         opponent_keys = [key for key in self._identified_characters if key[0] == "opponent"]
         for key in opponent_keys:
             self._identified_characters.pop(key, None)

@@ -4,11 +4,14 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any
 
+import cv2
 import numpy as np
 
 from .action_banners import observe_action_banner
 from .battle import BattleCounterDetector
 from .catalog import CardCatalog
+from .character_tracking import CharacterFact
+from .character_vision import observe_character_state
 from .presence import (
     active_content_bounds,
     detect_tcg_presence,
@@ -54,6 +57,7 @@ class FrameAnalysis:
     elemental_tuning: dict[str, Any] | None = None
     action_banner: dict[str, Any] | None = None
     spatial: dict[str, Any] | None = None
+    character_state: tuple[CharacterFact, ...] = ()
 
 
 class StreamFrameAnalyzer:
@@ -226,6 +230,17 @@ class StreamFrameAnalyzer:
                         self.visual_matcher,
                         hand_count=int(action_hand_count["count"]),
                     )
+        character_state: tuple[CharacterFact, ...] = ()
+        if (
+            field_view
+            and not tall_layout
+            and self.crop_zoom in {None, (1.0, 1.0)}
+            and phase in {None, "action_phase"}
+            and card_presentation is None
+            and elemental_tuning is None
+        ):
+            phone = cv2.resize(canonical, (772, 360), interpolation=cv2.INTER_AREA)
+            character_state = observe_character_state(phone)
         banner = observe_action_banner(canonical) if field_view else None
         spatial = None
         if self.spatial:
@@ -254,4 +269,5 @@ class StreamFrameAnalyzer:
             elemental_tuning=elemental_tuning,
             action_banner=banner,
             spatial=spatial,
+            character_state=character_state,
         )
