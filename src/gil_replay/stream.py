@@ -2616,14 +2616,8 @@ class MatchRecorder:
         if self.closed:
             raise RuntimeError("Match recorder is already closed")
         self.flush_pending()
-        if self.current_battle_total is None:
-            self.current_battle_total = 1
-            self._append(
-                at_ms=boundary.at_ms,
-                kind="battle_counter_observed",
-                payload={"index": self.current_battle_index, "total": 1, "inferred": True},
-                confidence=0.6,
-            )
+        # A missing counter is not evidence of a single-battle match.
+        # Preserve the unknown total even when the recording ends.
         self._append(
             at_ms=boundary.at_ms,
             kind="battle_ended",
