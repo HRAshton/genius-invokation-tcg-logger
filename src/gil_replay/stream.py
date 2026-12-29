@@ -85,6 +85,7 @@ def run_stream_logger(
     opponent_id: str = "opponent",
     fps: float = 4.0,
     realtime: bool = False,
+    inactivity_timeout: float | None = None,
     boundary_config: BoundaryConfig | None = None,
     catalog: CardCatalog | None = None,
     proof_reports: bool = True,
@@ -143,7 +144,8 @@ def run_stream_logger(
         banner_episodes = BannerEpisodes()
         analyzer.reset_geometry()
 
-    frames = iter_stream_frames(source, fps=fps, realtime=realtime)
+    frames = iter_stream_frames(source, fps=fps, realtime=realtime,
+                                inactivity_timeout=inactivity_timeout)
     try:
         for at_ms, frame in frames:
             analyzed_frame_count += 1

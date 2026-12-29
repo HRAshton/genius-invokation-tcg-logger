@@ -348,6 +348,13 @@ presentations, which may include legitimate new plays. Its precision/recall
 trade-off requires annotated fast-play and effect-resolution recordings before
 it can be tuned safely.
 
+Live URL and desktop capture default to a 30-second decoded-frame
+inactivity timeout. Set `--inactivity-timeout SECONDS` for a different
+limit, or 0 to disable it. Local files have no default inactivity timeout.
+A stalled decoder is stopped; the active match remains a recoverable journal
+prefix rather than a fabricated completed match. Automatic reconnection is
+not supported because it would require explicit discontinuity semantics.
+
 Native verification accepts known replay versions 1, 2 and 3 and validates
 record metadata before replay. It rejects unknown versions, duplicate evidence
 references, negative timestamps, invalid confidence, backwards rounds and
