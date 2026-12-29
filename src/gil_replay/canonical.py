@@ -42,3 +42,16 @@ def strict_json_loads(raw: str | bytes) -> Any:
 
     return json.loads(raw, object_pairs_hook=unique, parse_constant=invalid_constant,
                       parse_float=finite_float)
+
+
+def jcs_bytes(value: Any) -> bytes:
+    """RFC 8785 canonical bytes; never used for legacy replay or catalog hashes."""
+    import rfc8785
+
+    return rfc8785.dumps(value)
+
+
+def replay_seal(body: dict[str, Any]) -> str:
+    if body.get("schema_version") == 4:
+        return hashlib.sha256(jcs_bytes(body)).hexdigest()
+    return sha256_value(body)
