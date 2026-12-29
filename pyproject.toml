@@ -34,6 +34,7 @@ live = ["opencv-python-headless>=4.8,<5"]
 dev = [
   "build>=1.2,<2",
   "mypy>=1.10,<3",
+  "jsonschema>=4.22,<5",
   "pip-audit>=2.7,<3",
   "ruff>=0.9,<1",
   "twine>=5,<8",
@@ -50,7 +51,7 @@ package-dir = {"" = "src"}
 where = ["src"]
 
 [tool.setuptools.package-data]
-gil_replay = ["assets/templates/*.png", "assets/phone/*.png", "assets/phone/fixtures/*.png", "assets/widgets/*.png", "assets/widgets/*.npz", "assets/widgets/*.json", "assets/action_banners/*.png", "assets/*.npz"]
+gil_replay = ["assets/templates/*.png", "assets/phone/*.png", "assets/phone/fixtures/*.png", "assets/widgets/*.png", "assets/widgets/*.npz", "assets/widgets/*.json", "assets/action_banners/*.png", "assets/*.npz", "contracts/*.json"]
 
 [tool.ruff]
 line-length = 100

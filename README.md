@@ -276,6 +276,50 @@ worker logs private; they may include local filenames. Run on the target
 hardware with a long recording to measure sustained performance. This
 offline runner is not a live-capture latency test.
 
+## Portable replay and proof contracts
+
+Current replay output uses schema version 3; proof manifests use version 1.
+JSON Schema envelopes and an original synthetic replay with a fixed seal are
+available under `src/gil_replay/contracts/` in the checkout and under
+`gil_replay/contracts/` in installed distributions.
+
+- `replay-v3.schema.json`: header, ordered events, observations and final state.
+- `proof-v1.schema.json`: relative file paths, SHA-256 hashes and evidence links.
+- `synthetic-v3.gil.json`: non-game example, including unknown battle total
+  and a Unicode observation, requiring no external assets.
+
+Event and observation sequence numbers are zero-based in their respective
+arrays. Replay in event sequence order, not timestamp order; delayed recognition
+may emit an earlier timestamp. Observation IDs are local to a bundle and
+referenced by event evidence. `null` represents unknown values, not zero;
+unrecognized or unobserved game state must not be inferred as fact. Private
+events describe the observer's visible information, not a share-safe export.
+Consumers should reject unsupported major schema versions, tolerate additional
+metadata fields and preserve unknown payloads rather than assigning new meanings.
+
+The seal is SHA-256 over UTF-8 JSON with the top-level seal omitted, sorted
+object keys, no extra separators/whitespace, non-ASCII retained and non-finite
+numbers rejected, as implemented by Python's json.dumps with
+`sort_keys=True, ensure_ascii=False, separators=(",", ":"), allow_nan=False`.
+This is not RFC 8785 canonical JSON; other languages must reproduce Python
+number serialization (including integral floats and exponent formatting).
+The included fixed-seal sample provides a conformance vector, not a complete
+cross-language numeric test suite.
+
+A dependency-free consumer example reads the replay or a moved proof directory
+without importing the logger:
+
+```bash
+python -I tools/read_replay.py src/gil_replay/contracts/synthetic-v3.gil.json
+python -I tools/read_replay.py /path/to/match.proof
+```
+
+JSON Schema validates structure, not semantic replay or authenticity. The
+example checks seals, file hashes and basic references only; use
+`gil-logger verify` and `gil-logger proof-verify` for full native verification.
+Proof paths are package-relative, and the directory must be transferred intact.
+No external consumer or game integration is certified by these tests.
+
 ## Tests
 
 ```bash
