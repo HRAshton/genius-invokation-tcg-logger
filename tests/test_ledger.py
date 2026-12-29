@@ -355,6 +355,11 @@ class LedgerTests(unittest.TestCase):
                 extra_payload={"target_character": "p1.c1"},
             )
             bundle = writer.bundle()
+            self.assertTrue(verify_bundle(bundle, catalog=catalog)["valid"])
+            changed_manifest = copy.deepcopy(manifest)
+            changed_manifest["cards"][0]["names"]["en"] = "Wrong catalog name"
+            wrong = CardCatalog(changed_manifest, path)
+            self.assertFalse(verify_bundle(bundle, catalog=wrong)["valid"])
         event = next(item for item in bundle["events"] if item["kind"] == "card_played")
         self.assertEqual(bundle["schema_version"], 3)
         self.assertEqual(event["payload"]["card_type"], "event")

@@ -1,5 +1,6 @@
 import json
 import multiprocessing
+import time
 import unittest
 from io import BytesIO
 from pathlib import Path
@@ -32,10 +33,10 @@ def _image_bytes(color: tuple[int, int, int], accent: tuple[int, int, int]) -> b
     return stream.getvalue()
 
 
-def _hold_catalog_lock(destination, ready, release):
+def _hold_catalog_lock(destination, ready):
     with _catalog_lock(destination):
         ready.set()
-        release.wait(60)
+        time.sleep(60)
 
 
 class CatalogFetchTests(unittest.TestCase):
@@ -69,8 +70,7 @@ class CatalogFetchTests(unittest.TestCase):
         with TemporaryDirectory() as temporary:
             destination = Path(temporary) / "latest.catalog.json"
             ready = context.Event()
-            release = context.Event()
-            owner = context.Process(target=_hold_catalog_lock, args=(destination, ready, release))
+            owner = context.Process(target=_hold_catalog_lock, args=(destination, ready))
             owner.start()
             try:
                 self.assertTrue(ready.wait(30), "Child did not acquire catalog lock")
@@ -87,7 +87,6 @@ class CatalogFetchTests(unittest.TestCase):
                         pass
                 self.assertTrue(destination.with_suffix(".json.lock.v2").exists())
             finally:
-                release.set()
                 if owner.is_alive():
                     owner.terminate()
                 owner.join(10)

@@ -58,7 +58,8 @@ def _record_error(record: Any, index: int, *, observation: bool) -> str | None:
         region = record["region"]
         if region is not None and (
             not isinstance(region, list) or len(region) != 4 or
-            any(type(value) not in {int, float} or not math.isfinite(value) for value in region)
+            any(type(value) is not int and (type(value) is not float or not math.isfinite(value))
+                for value in region)
         ):
             return "invalid observation region"
     else:
