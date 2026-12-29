@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import shutil
 import tempfile
 from collections import Counter
@@ -1486,9 +1487,20 @@ class MatchRecorder:
 
     def _journal(self, record: str, at_ms: int, value: dict[str, Any]) -> None:
         item = {"record": record, "at_ms": at_ms, **value}
+        if record == "match_started":
+            item["header"] = self.writer.header
+        elif record == "observation":
+            observation = self.writer.observations[-1]
+            if observation["id"] != item.get("evidence"):
+                raise RuntimeError("Journal observation does not match ledger")
+            item["observation"] = observation
         with self.journal_path.open("a", encoding="utf-8") as stream:
-            stream.write(json.dumps(item, ensure_ascii=False, separators=(",", ":")) + "\n")
+            stream.write(json.dumps(item, ensure_ascii=False, separators=(",", ":"), allow_nan=False) + "\n")
             stream.flush()
+            if record in {"match_started", "match_saved"} or (
+                record == "event" and item["event"]["kind"] == "match_ended"
+            ):
+                os.fsync(stream.fileno())
 
     def _append(self, **values: Any) -> dict[str, Any]:
         event = self.writer.append(**values)

@@ -21,6 +21,7 @@ from .catalog import (
 )
 from .catalog_fetch import resolve_catalog_endpoint, synchronize_current_catalog
 from .evaluation import evaluate_dataset, load_annotations
+from .journal import JournalError, recover_journal
 from .ledger import verify_bundle
 from .media import extract_frame, frame_filename, probe_video, sample_times
 from .proof import build_proof_package, verify_proof_package
@@ -190,6 +191,24 @@ def stream_log(args: argparse.Namespace) -> int:
         ),
     )
     print(json.dumps(result, indent=2, ensure_ascii=False))
+    return 0
+
+
+def recover_journal_command(args: argparse.Namespace) -> int:
+    source = Path(args.journal).resolve()
+    destination = Path(args.out).resolve()
+    if source == destination or destination.exists():
+        print("Recovery requires a new output path distinct from the journal", file=sys.stderr)
+        return 1
+    try:
+        result = recover_journal(source)
+        atomic_write_bytes(
+            destination, (json.dumps(result, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
+        )
+    except (OSError, JournalError) as error:
+        print(str(error), file=sys.stderr)
+        return 1
+    print(destination)
     return 0
 
 
@@ -439,6 +458,13 @@ def build_parser() -> argparse.ArgumentParser:
     verify_parser = subparsers.add_parser("verify", help="Verify seals, evidence and state")
     verify_parser.add_argument("log", help="Path to a .gil.json log")
     verify_parser.set_defaults(handler=verify_log)
+
+    recovery_parser = subparsers.add_parser(
+        "journal-recover", help="Recover complete logs and explicitly incomplete journal prefixes"
+    )
+    recovery_parser.add_argument("journal", help="Path to a session NDJSON journal")
+    recovery_parser.add_argument("--out", required=True, help="New recovery JSON report")
+    recovery_parser.set_defaults(handler=recover_journal_command)
 
     evaluate_parser = subparsers.add_parser(
         "evaluate", help="Compare sealed bundles with a versioned golden annotation dataset"
