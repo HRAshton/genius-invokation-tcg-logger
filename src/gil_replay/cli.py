@@ -564,11 +564,12 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
-    from .local_catalog import snapshot_manifest
-    from .npm_catalog import check_npm_version
+    # Only recognition commands need an optional npm freshness warning.
+    # Default catalog selection performs its own check for a local snapshot.
+    if args.command in {"auto-log", "stream"} and args.catalog:
+        from .npm_catalog import check_npm_version
 
-    selected = getattr(args, "catalog", None)
-    manifest = Path(selected).resolve() if selected else snapshot_manifest().resolve()
-    if manifest.is_file():
-        check_npm_version(manifest)
+        manifest = Path(args.catalog).resolve()
+        if manifest.is_file():
+            check_npm_version(manifest)
     return args.handler(args)
