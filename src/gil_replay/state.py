@@ -113,6 +113,8 @@ def apply_event(state: dict[str, Any], event: dict[str, Any]) -> dict[str, Any]:
     payload = event.get("payload", {})
     actor = event.get("actor")
 
+    if state.get("phase") == "finished":
+        raise ReplayError("Event after match end")
     if kind == "match_started":
         return result
     if kind == "battle_started":
@@ -139,6 +141,8 @@ def apply_event(state: dict[str, Any], event: dict[str, Any]) -> dict[str, Any]:
     elif kind == "phase_changed":
         result["phase"] = str(payload["phase"])
     elif kind == "round_started":
+        if int(payload["round"]) < int(state["round"]):
+            raise ReplayError("Round cannot move backwards")
         result["round"] = int(payload["round"])
         result["phase"] = str(payload.get("phase", "roll"))
         for player in result["players"].values():
@@ -279,6 +283,8 @@ def apply_event(state: dict[str, Any], event: dict[str, Any]) -> dict[str, Any]:
         # Reattach the copied player only after resolving its character.
         character = _resolve_character(target_player, payload.get("target_character"))
         amount = int(payload["amount"])
+        if amount < 0:
+            raise ReplayError("Damage or healing cannot be negative")
         if kind == "damage":
             character["hp"] = max(0, character["hp"] - amount)
         else:

@@ -325,6 +325,11 @@ python -I tools/read_replay.py src/gil_replay/contracts/synthetic-v3.gil.json
 python -I tools/read_replay.py /path/to/match.proof
 ```
 
+Native verification accepts known replay versions 1, 2 and 3 and validates
+record metadata before replay. It rejects unknown versions, duplicate evidence
+references, negative timestamps, invalid confidence, backwards rounds and
+events after match end. Delayed event timestamps remain permitted.
+
 JSON Schema validates structure, not semantic replay or authenticity. The
 example checks seals, file hashes and basic references only; use
 `gil-logger verify` and `gil-logger proof-verify` for full native verification.

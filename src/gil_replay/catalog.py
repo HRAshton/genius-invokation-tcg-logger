@@ -589,12 +589,14 @@ class CardCatalog:
 
 
 def validate_card_play_payload(payload: dict[str, Any]) -> None:
-    required = {"card_id", "card_type", "card_subtypes", "catalog_ref"}
+    required = {"card_id", "name_en", "card_type", "card_subtypes", "catalog_ref"}
     missing = sorted(required - payload.keys())
     if missing:
         raise CatalogError("Missing card_played fields: " + ", ".join(missing))
-    if not str(payload["card_id"]):
-        raise CatalogError("card_id cannot be empty")
+    if not isinstance(payload["card_id"], str) or not payload["card_id"].strip():
+        raise CatalogError("card_id must be a nonempty string")
+    if not isinstance(payload["name_en"], str) or not payload["name_en"].strip():
+        raise CatalogError("name_en must be a nonempty string")
     card_type = str(payload["card_type"])
     if card_type not in PLAYABLE_CARD_TYPES:
         raise CatalogError(f"Invalid played card_type: {card_type}")

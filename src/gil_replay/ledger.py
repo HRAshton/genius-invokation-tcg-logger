@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import math
 from copy import deepcopy
 from typing import TYPE_CHECKING, Any
 
@@ -12,6 +13,63 @@ if TYPE_CHECKING:
 
 
 GENESIS_HASH = "0" * 64
+SUPPORTED_SCHEMA_VERSIONS = {1, 2, 3}
+
+
+def _text(value: Any) -> bool:
+    return isinstance(value, str) and bool(value.strip())
+
+
+def _integer(value: Any) -> bool:
+    return type(value) is int and value >= 0
+
+
+def _confidence(value: Any) -> bool:
+    return type(value) in {int, float} and 0 <= value <= 1
+
+
+def _validate_header(header: dict[str, Any]) -> None:
+    version = header.get("schema_version", 1)
+    if type(version) is not int or version not in SUPPORTED_SCHEMA_VERSIONS:
+        raise ReplayError("Unsupported replay schema version")
+    if not _text(header.get("match_id")):
+        raise ReplayError("Invalid header match_id")
+    players = header.get("players")
+    if not isinstance(players, list) or any(
+        not isinstance(player, dict) or not _text(player.get("id")) for player in players
+    ):
+        raise ReplayError("Invalid header players")
+
+
+def _record_error(record: Any, index: int, *, observation: bool) -> str | None:
+    if not isinstance(record, dict):
+        return "must be an object"
+    if not _integer(record.get("seq")) or record["seq"] != index:
+        return "invalid sequence"
+    if not _integer(record.get("at_ms")):
+        return "invalid timestamp"
+    if not _text(record.get("kind")) or not _confidence(record.get("confidence")):
+        return "invalid kind or confidence"
+    if observation:
+        if not _text(record.get("id")) or not _text(record.get("detector")) or "value" not in record:
+            return "missing observation metadata"
+        if "region" not in record:
+            return "missing observation region"
+        region = record["region"]
+        if region is not None and (
+            not isinstance(region, list) or len(region) != 4 or
+            any(type(value) not in {int, float} or not math.isfinite(value) for value in region)
+        ):
+            return "invalid observation region"
+    else:
+        if ("actor" not in record or (record["actor"] is not None and not _text(record["actor"]))
+                or not isinstance(record.get("payload"), dict) or not _text(record.get("visibility"))):
+            return "missing or invalid event metadata"
+        evidence = record.get("evidence")
+        if (not isinstance(evidence, list) or any(not _text(value) for value in evidence)
+                or len(set(evidence)) != len(evidence)):
+            return "invalid or duplicate evidence references"
+    return None
 
 
 def _validate_header_event_contract(header: dict[str, Any], event: dict[str, Any]) -> None:
@@ -36,6 +94,7 @@ class LedgerWriter:
     def __init__(self, header: dict[str, Any]):
         self.header = deepcopy(header)
         self.header.setdefault("schema_version", 1)
+        _validate_header(self.header)
         self.observations: list[dict[str, Any]] = []
         self.events: list[dict[str, Any]] = []
         self.state = initial_state(
@@ -64,6 +123,9 @@ class LedgerWriter:
             "detector": str(detector),
             "region": region,
         }
+        error = _record_error(observation, len(self.observations), observation=True)
+        if error:
+            raise ReplayError(error)
         self.observations.append(observation)
         return observation["id"]
 
@@ -88,6 +150,9 @@ class LedgerWriter:
             "confidence": round(float(confidence), 6),
             "evidence": list(evidence or []),
         }
+        error = _record_error(event, len(self.events), observation=False)
+        if error:
+            raise ReplayError(error)
         _validate_header_event_contract(self.header, event)
         next_state = apply_event(self.state, event)
         self.events.append(event)
@@ -139,7 +204,7 @@ class LedgerWriter:
         return body
 
 
-def verify_bundle(bundle: dict[str, Any]) -> dict[str, Any]:
+def verify_bundle(bundle: dict[str, Any], *, catalog: CardCatalog | None = None) -> dict[str, Any]:
     errors: list[str] = []
 
     def invalid(message: str) -> dict[str, Any]:
@@ -147,6 +212,9 @@ def verify_bundle(bundle: dict[str, Any]) -> dict[str, Any]:
 
     if not isinstance(bundle, dict):
         return invalid("bundle must be an object")
+    version = bundle.get("schema_version")
+    if type(version) is not int or version not in SUPPORTED_SCHEMA_VERSIONS:
+        return invalid("unsupported replay schema version")
     try:
         expected_seal = sha256_value({key: value for key, value in bundle.items() if key != "seal"})
     except (TypeError, ValueError, OverflowError, RecursionError) as error:
@@ -168,10 +236,9 @@ def verify_bundle(bundle: dict[str, Any]) -> dict[str, Any]:
 
     observation_ids: set[str] = set()
     for index, observation in enumerate(observations):
-        if not isinstance(observation, dict):
-            return invalid(f"observation {index}: must be an object")
-        if observation.get("seq") != index:
-            errors.append(f"observation {index}: invalid sequence")
+        error = _record_error(observation, index, observation=True)
+        if error:
+            return invalid(f"observation {index}: {error}")
         observation_id = observation.get("id")
         if not isinstance(observation_id, str) or not observation_id:
             errors.append(f"observation {index}: invalid id")
@@ -181,7 +248,8 @@ def verify_bundle(bundle: dict[str, Any]) -> dict[str, Any]:
         observation_ids.add(observation_id)
 
     try:
-        schema_version = int(header.get("schema_version", 1))
+        _validate_header(header)
+        schema_version = header.get("schema_version", 1)
         if bundle.get("schema_version") != schema_version:
             errors.append("bundle schema version does not match header")
         state = initial_state(
@@ -193,10 +261,9 @@ def verify_bundle(bundle: dict[str, Any]) -> dict[str, Any]:
         return invalid(f"invalid header: {error}")
 
     for index, event in enumerate(events):
-        if not isinstance(event, dict):
-            return invalid(f"event {index}: must be an object")
-        if event.get("seq") != index:
-            errors.append(f"event {index}: invalid sequence")
+        error = _record_error(event, index, observation=False)
+        if error:
+            return invalid(f"event {index}: {error}")
         evidence = event.get("evidence", [])
         if not isinstance(evidence, list) or any(not isinstance(value, str) for value in evidence):
             return invalid(f"event {index}: invalid evidence references")
@@ -204,6 +271,12 @@ def verify_bundle(bundle: dict[str, Any]) -> dict[str, Any]:
             errors.append(f"event {index}: missing evidence references")
         try:
             _validate_header_event_contract(header, event)
+            if catalog is not None and schema_version == 3 and event["kind"] == "card_played":
+                payload = event["payload"]
+                expected = catalog.played_card_payload(payload["card_id"], count=payload.get("count", 1))
+                for field in ("name_en", "card_type", "card_subtypes", "catalog_ref"):
+                    if payload[field] != expected[field]:
+                        raise ReplayError(f"card_played differs from supplied catalog: {field}")
             state = apply_event(state, event)
         except (ReplayError, KeyError, TypeError, ValueError, AttributeError, OverflowError) as error:
             errors.append(f"event {index}: replay failed: {error}")
