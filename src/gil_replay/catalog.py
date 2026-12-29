@@ -188,9 +188,10 @@ def resolve_default_catalog(
             )[0]
         return max(candidates, key=lambda path: _version_key(path.stem))
 
+    offline = os.environ.get("GIL_CATALOG_OFFLINE", "").strip().lower() in {"1", "true", "yes"}
     chosen = choose_catalog_path()
     if chosen is not None and _is_usable_default_catalog(chosen):
-        if _is_fresh_default_catalog(chosen):
+        if offline or _is_fresh_default_catalog(chosen):
             return CardCatalog.load(chosen)
         from .catalog_fetch import CatalogFetchError, synchronize_current_catalog
 
@@ -206,7 +207,7 @@ def resolve_default_catalog(
                 raise
             return CardCatalog.load(chosen)
 
-    if os.environ.get("GIL_CATALOG_OFFLINE", "").strip().lower() in {"1", "true", "yes"}:
+    if offline:
         raise CatalogError(
             "The current card catalog is missing and GIL_CATALOG_OFFLINE forbids automatic download"
         )
