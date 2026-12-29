@@ -340,6 +340,33 @@ class ProofTests(unittest.TestCase):
             self.assertTrue(with_video["valid"], with_video["errors"])
             self.assertEqual(len(with_video["warnings"]), 1)
 
+    def test_failed_proof_keeps_sealed_log_and_removes_partial_files(self) -> None:
+        with tempfile.TemporaryDirectory() as temporary:
+            output = Path(temporary)
+            recorder = MatchRecorder(
+                output_directory=output, journal_path=output / "session.ndjson",
+                session_id="proof-failure", match_number=1, observer_id="player",
+                opponent_id="opponent", source="fixture.mkv", fps=4,
+                boundary=BoundaryEvent("match_started", 0, "tcg_field_stable", 0),
+                proof_report=True,
+            )
+            recorder.record_proof_frame(0, np.zeros((90, 160, 3), dtype=np.uint8))
+            capture = Path(recorder._proof_temporary.name)
+
+            def fail(_log, _frames, destination, **kwargs):
+                destination.mkdir()
+                (destination / "partial.txt").write_text("partial", encoding="utf-8")
+                raise OSError("simulated report write failure")
+
+            with patch("gil_replay.recorder.build_live_proof_package", side_effect=fail):
+                log = recorder.end(BoundaryEvent("match_ended", 1000, "source_ended", 1000))
+            self.assertTrue(log.is_file())
+            self.assertIsNone(recorder.proof_path)
+            self.assertIn("simulated report write failure", recorder.proof_error)
+            self.assertFalse(capture.exists())
+            self.assertEqual(list(output.glob("*.proof")), [])
+            self.assertEqual(list(output.glob(".gil-proof-*")), [])
+
     def test_match_recorder_hashes_an_unchanged_local_source(self) -> None:
         with tempfile.TemporaryDirectory() as temporary_directory:
             output = Path(temporary_directory)

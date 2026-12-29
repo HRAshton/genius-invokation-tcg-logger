@@ -4,7 +4,6 @@ from __future__ import annotations
 import hashlib
 import json
 import os
-import shutil
 import tempfile
 from collections import Counter
 from pathlib import Path
@@ -188,6 +187,7 @@ class MatchRecorder:
         )
         self.proof_report = proof_report
         self.proof_path: Path | None = None
+        self.proof_error: str | None = None
         self._proof_frames: dict[int, Path] = {}
         self._analyzed_frames_digest = hashlib.sha256()
         self._analyzed_frame_count = 0
@@ -1989,7 +1989,20 @@ class MatchRecorder:
         self._flush_starting_hand()
         self._flush_round_reroll()
 
+    def discard_proof_frames(self) -> None:
+        """Release private temporary evidence without fabricating a match end."""
+        self._proof_frames.clear()
+        if self._proof_temporary is not None:
+            self._proof_temporary.cleanup()
+            self._proof_temporary = None
+
     def end(self, boundary: BoundaryEvent, *, victory: bool = False) -> Path:
+        try:
+            return self._end(boundary, victory=victory)
+        finally:
+            self.discard_proof_frames()
+
+    def _end(self, boundary: BoundaryEvent, *, victory: bool = False) -> Path:
         if self.closed:
             raise RuntimeError("Match recorder is already closed")
         self.flush_pending()
@@ -2030,31 +2043,47 @@ class MatchRecorder:
             {"match_id": self.match_id, "path": destination.name, "seal": bundle["seal"]},
         )
         if self.proof_report:
-            self.proof_path = self.output_directory / f"{self.match_id}.proof"
-            source_sha256: str | None = None
-            if self._proof_source_path is not None and self._proof_source_stat is not None:
-                current_stat = self._proof_source_path.stat()
+            try:
+                self._publish_proof(destination)
+            except (OSError, ValueError, RuntimeError) as error:
+                # The verified ledger has already been saved. A failed report
+                # must not lose the match or masquerade as a completed package.
+                self.proof_error = type(error).__name__ + ": " + str(error)
+        return destination
+
+    def _publish_proof(self, destination: Path) -> None:
+        final_path = self.output_directory / f"{self.match_id}.proof"
+        if final_path.exists():
+            raise FileExistsError(f"Proof destination already exists: {final_path.name}")
+        source_sha256: str | None = None
+        if self._proof_source_path is not None and self._proof_source_stat is not None:
+            try:
+                before = self._proof_source_path.stat()
                 if (
-                    current_stat.st_size == self._proof_source_stat.st_size
-                    and current_stat.st_mtime_ns == self._proof_source_stat.st_mtime_ns
+                    before.st_size == self._proof_source_stat.st_size
+                    and before.st_mtime_ns == self._proof_source_stat.st_mtime_ns
                 ):
-                    source_sha256 = file_sha256(self._proof_source_path)
+                    digest = file_sha256(self._proof_source_path)
+                    after = self._proof_source_path.stat()
+                    if (before.st_size, before.st_mtime_ns, before.st_ino) == (
+                        after.st_size, after.st_mtime_ns, after.st_ino
+                    ):
+                        source_sha256 = digest
+            except OSError:
+                # The decoded-frame digest is still available if the original
+                # local recording is gone or cannot be read.
+                pass
+        with tempfile.TemporaryDirectory(prefix=".gil-proof-", dir=self.output_directory) as temporary:
+            staged = Path(temporary) / "package"
             build_live_proof_package(
                 destination,
                 self._proof_frames,
-                self.proof_path,
+                staged,
                 source_name=str(self.writer.header.get("source", {}).get("uri", "live-source")),
                 source_sha256=source_sha256,
                 analyzed_frames_sha256=self._analyzed_frames_digest.hexdigest(),
                 analyzed_frame_count=self._analyzed_frame_count,
                 redacted=True,
             )
-            if self._proof_temporary is not None:
-                temporary_path = Path(self._proof_temporary.name).resolve()
-                self._proof_frames.clear()
-                self._proof_temporary.cleanup()
-                if temporary_path.exists():
-                    shutil.rmtree(temporary_path)
-                if temporary_path.exists():
-                    raise RuntimeError(f"Temporary proof frames were not removed: {temporary_path}")
-        return destination
+            staged.rename(final_path)
+        self.proof_path = final_path
