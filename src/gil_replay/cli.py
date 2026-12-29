@@ -28,6 +28,7 @@ from .media import extract_frame, frame_filename, probe_video, sample_times
 from .proof import build_proof_package, verify_proof_package
 from .raw_catalog import adapt_raw_catalog
 from .report import build_report, load_timeline, timeline_times
+from .runtime_benchmark import run_runtime_benchmark
 from .stream import BoundaryConfig, run_stream_logger
 from .visual_identity import CatalogVisualMatcher, difference_hash
 
@@ -141,6 +142,21 @@ def benchmark_command(args: argparse.Namespace) -> int:
         report = run_benchmark(
             Path(args.annotations), Path(args.sources), Path(args.catalog), Path(args.out),
             fps=args.analysis_fps, policy_path=Path(args.policy) if args.policy else None,
+        )
+    except (OSError, ValueError, RuntimeError) as error:
+        print(str(error), file=sys.stderr)
+        return 1
+    print(json.dumps(report, indent=2, ensure_ascii=False, sort_keys=True))
+    return 0 if report["passed"] else 1
+
+
+def runtime_benchmark_command(args: argparse.Namespace) -> int:
+    try:
+        report = run_runtime_benchmark(
+            Path(args.video), Path(args.catalog), Path(args.out),
+            expected_sha256=args.source_sha256, expected_matches=args.expected_matches,
+            fps=args.analysis_fps, repeats=args.repeats, proof=args.proof,
+            policy_path=Path(args.policy) if args.policy else None,
         )
     except (OSError, ValueError, RuntimeError) as error:
         print(str(error), file=sys.stderr)
@@ -500,6 +516,20 @@ def build_parser() -> argparse.ArgumentParser:
     benchmark_parser.add_argument("--analysis-fps", type=float, default=4.0)
     benchmark_parser.add_argument("--policy", help="Versioned metric acceptance policy JSON")
     benchmark_parser.set_defaults(handler=benchmark_command)
+
+    runtime_parser = subparsers.add_parser(
+        "benchmark-runtime", help="Measure repeated offline logger runs in fresh processes"
+    )
+    runtime_parser.add_argument("video", help="Local recording")
+    runtime_parser.add_argument("--source-sha256", required=True)
+    runtime_parser.add_argument("--expected-matches", required=True, type=int)
+    runtime_parser.add_argument("--catalog", required=True)
+    runtime_parser.add_argument("--out", required=True, help="New output directory")
+    runtime_parser.add_argument("--analysis-fps", type=float, default=4.0)
+    runtime_parser.add_argument("--repeats", type=int, default=3)
+    runtime_parser.add_argument("--proof", action="store_true", help="Include proof generation")
+    runtime_parser.add_argument("--policy", help="Versioned runtime acceptance policy")
+    runtime_parser.set_defaults(handler=runtime_benchmark_command)
 
     proof_parser = subparsers.add_parser(
         "proof-report", help="Build a portable HTML report with key evidence frames"
