@@ -169,6 +169,44 @@ class LedgerTests(unittest.TestCase):
         self.assertFalse(verification["valid"])
         self.assertTrue(any("mismatch" in error for error in verification["errors"]))
 
+    def test_dice_spent_can_use_previously_unidentified_dice(self) -> None:
+        writer = LedgerWriter(header())
+        writer.append(at_ms=0, kind="dice_pool_set", actor="p1",
+                      payload={"count": 3, "faces": ["pyro"]})
+        writer.append(at_ms=1, kind="dice_spent", actor="p1",
+                      payload={"count": 1, "faces": ["hydro"]})
+        player = writer.state["players"]["p1"]
+        self.assertEqual(player["dice"], {"pyro": 1})
+        self.assertEqual(player["dice_total"], 2)
+        self.assertTrue(verify_bundle(writer.bundle())["valid"])
+
+    def test_unidentified_spend_keeps_only_guaranteed_face_counts(self) -> None:
+        writer = LedgerWriter(header())
+        writer.append(at_ms=0, kind="dice_pool_set", actor="p1",
+                      payload={"faces": ["pyro", "pyro", "hydro"]})
+        writer.append(at_ms=1, kind="dice_spent", actor="p1", payload={"count": 1})
+        player = writer.state["players"]["p1"]
+        self.assertEqual(player["dice"], {"pyro": 1})
+        self.assertEqual(player["dice_total"], 2)
+        self.assertTrue(verify_bundle(writer.bundle())["valid"])
+
+    def test_impossible_dice_changes_do_not_mutate_ledger(self) -> None:
+        writer = LedgerWriter(header())
+        writer.append(at_ms=0, kind="dice_pool_set", actor="p1",
+                      payload={"faces": ["pyro", "hydro"]})
+        original = writer.bundle()
+        for kind, payload in (
+            ("dice_spent", {"faces": ["cryo"]}),
+            ("dice_spent", {"count": -1}),
+            ("dice_spent", {"count": 1, "faces": ["pyro", "hydro"]}),
+            ("dice_spent", {"count": 3}),
+            ("dice_generated", {"count": -1}),
+            ("dice_generated", {"count": 0, "faces": ["pyro"]}),
+        ):
+            with self.subTest(kind=kind, payload=payload), self.assertRaises(ReplayError):
+                writer.append(at_ms=1, kind=kind, actor="p1", payload=payload)
+            self.assertEqual(writer.bundle(), original)
+
     def test_invalid_initial_state_is_rejected(self) -> None:
         for case in ("duplicate_player", "duplicate_character", "unknown_active",
                      "negative_hand", "negative_hp"):
