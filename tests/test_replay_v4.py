@@ -9,15 +9,15 @@ from unittest.mock import patch
 
 import numpy as np
 
-from gil_replay.canonical import jcs_bytes, replay_seal, sha256_value
-from gil_replay.ledger import LedgerWriter, verify_bundle
-from gil_replay.boundaries import BoundaryConfig, BoundaryEvent
 from gil_replay.analysis import FrameAnalysis
+from gil_replay.boundaries import BoundaryConfig, BoundaryEvent
+from gil_replay.canonical import jcs_bytes, replay_seal, sha256_value
 from gil_replay.journal import recover_journal
+from gil_replay.ledger import LedgerWriter, verify_bundle
 from gil_replay.proof import verify_proof_package
 from gil_replay.recorder import MatchRecorder
-from gil_replay.stream import run_stream_logger
 from gil_replay.state import ReplayError
+from gil_replay.stream import run_stream_logger
 
 CONTRACTS = Path(__file__).resolve().parents[1] / "src" / "gil_replay" / "contracts"
 

@@ -6,6 +6,7 @@ No game input or project-specific imports are used here.
 import cv2
 import numpy as np
 
+
 def center(n, j):
     return round(442 + 75 * (j - (n + 1) / 2))
 
@@ -100,15 +101,15 @@ def _match_face(frame, box, catalog, faces, visible, allowed, min_margin, resize
     x, y, width, height = box
     if width < 24 or height < 40:
         return None
-    l, t, r, b = visible or (x, y, x + width, y + height)
-    l = max(l, x + 4, 0)
+    left, t, r, b = visible or (x, y, x + width, y + height)
+    left = max(left, x + 4, 0)
     t = max(t, y + 15, 0)
     r = min(r, x + width - 4, frame.shape[1])
     b = min(b, y + height - 4, frame.shape[0])
-    if r - l < 14 or b - t < 25:
+    if r - left < 14 or b - t < 25:
         return None
-    sample = frame[t:b, l:r]
-    dx, dy = l - x, t - y
+    sample = frame[t:b, left:r]
+    dx, dy = left - x, t - y
     by_art = {}
     for row in catalog.values():
         if allowed is None or row['id'] in allowed:
@@ -121,7 +122,7 @@ def _match_face(frame, box, catalog, faces, visible, allowed, min_margin, resize
         key = (width, height, art)
         if key not in resized:
             resized[key] = cv2.resize(faces[art], (width, height), interpolation=cv2.INTER_AREA)
-        ref = resized[key][dy:dy + b - t, dx:dx + r - l]
+        ref = resized[key][dy:dy + b - t, dx:dx + r - left]
         if ref.shape != sample.shape:
             continue
         # Color error penalizes similar silhouettes with different artwork.
@@ -166,10 +167,10 @@ def expanded_boxes(frame, catalog=None, faces=None, *, matcher=None):
                     continue
                 predicted=[first+i*step for i in range(n)]
                 near=[min(peaks,key=lambda p:abs(p-x)) for x in predicted]
-                missing=[abs(x-y)>6 for x,y in zip(predicted,near)]
+                missing=[abs(x-y)>6 for x,y in zip(predicted,near, strict=False)]
                 if sum(missing) > (1 if n>=7 else 0):
                     continue
-                xs=[x if miss else y for x,y,miss in zip(predicted,near,missing)]
+                xs=[x if miss else y for x,y,miss in zip(predicted,near,missing, strict=False)]
                 if len(set(xs))!=n:
                     continue
                 right = xs[-1] + 66

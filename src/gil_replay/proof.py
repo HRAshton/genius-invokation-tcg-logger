@@ -708,7 +708,7 @@ def verify_proof_package(output: Path, video_path: Path | None = None) -> dict[s
                 moments = select_proof_moments(bundle)
                 if len(frames) != len(moments):
                     errors.append("proof frame count does not match selected log moments")
-                for index, (record, moment) in enumerate(zip(frames, moments), start=1):
+                for index, (record, moment) in enumerate(zip(frames, moments, strict=False), start=1):
                     if not isinstance(record, dict):
                         continue
                     if (

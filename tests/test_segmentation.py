@@ -3,7 +3,11 @@ import unittest
 import numpy as np
 
 from gil_replay.analysis import FrameAnalysis
-from gil_replay.segmentation import CardPresentationSegmenter, ElementalTuningSegmenter, PhaseSegmenter
+from gil_replay.segmentation import (
+    CardPresentationSegmenter,
+    ElementalTuningSegmenter,
+    PhaseSegmenter,
+)
 
 
 class PhaseSegmenterTests(unittest.TestCase):

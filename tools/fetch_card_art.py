@@ -1,11 +1,11 @@
 """Cache card face images for local recognition from the GI TCG asset service."""
 import argparse
-from concurrent.futures import ThreadPoolExecutor, as_completed
-from io import BytesIO
 import json
-from pathlib import Path
 import time
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from io import BytesIO
+from pathlib import Path
 
 from PIL import Image
 

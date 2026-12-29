@@ -4,9 +4,9 @@ The source-checkout snapshot is kept outside the Python distribution because
 its artwork has separate provenance. Installed packages can use an explicitly
 configured directory or GIL's normal downloaded catalog.
 """
-from functools import lru_cache
 import json
 import os
+from functools import lru_cache
 from pathlib import Path
 
 import numpy as np

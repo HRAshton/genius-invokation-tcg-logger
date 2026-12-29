@@ -3,11 +3,13 @@
 References describe one recorded UI revision. Identity and metadata require an
 explicit catalog. Coordinates are observations and never instructions to tap.
 """
-from functools import lru_cache
 import json
+from functools import lru_cache
+
 import numpy as np
-from .phone_widgets import ASSETS, valid, correlation
-from . import deck_vision, card_vision
+
+from . import card_vision, deck_vision
+from .phone_widgets import ASSETS, correlation, valid
 
 
 @lru_cache(maxsize=1)
@@ -19,7 +21,8 @@ def _prince_anchors():
 
 def world_prince(frame):
     """Recognize the recorded Prince interaction prompt in the open world."""
-    if not valid(frame): return False
+    if not valid(frame):
+        return False
     for (x,y,w,h),ref in _prince_anchors():
         tile=frame[y:y+h,x:x+w]
         if correlation(tile,ref)<.93 or np.abs(tile.astype(np.int16)-ref.astype(np.int16)).mean()>15:
@@ -36,7 +39,8 @@ def _prince_dialogue_anchors():
 
 def prince_dialogue(frame):
     """Recognize Prince's dialogue with the automatic mode button off."""
-    if not valid(frame): return False
+    if not valid(frame):
+        return False
     return all(correlation(frame[y:y+h,x:x+w],ref)>.93 and
                np.abs(frame[y:y+h,x:x+w].astype(np.int16)-ref.astype(np.int16)).mean()<15
                for (x,y,w,h),ref in _prince_dialogue_anchors())
@@ -51,7 +55,8 @@ def _prince_options_anchors():
 
 def prince_options(frame):
     """Recognize the recorded Prince menu and its tavern challenge option."""
-    if not valid(frame): return False
+    if not valid(frame):
+        return False
     return all(correlation(frame[y:y+h,x:x+w],ref)>.93 and
                np.abs(frame[y:y+h,x:x+w].astype(np.int16)-ref.astype(np.int16)).mean()<15
                for (x,y,w,h),ref in _prince_options_anchors())
@@ -66,7 +71,8 @@ def _tavern_kenki_anchors():
 
 def tavern_kenki(frame):
     """Recognize the recorded Maguu Kenki tavern challenge card."""
-    if not valid(frame): return False
+    if not valid(frame):
+        return False
     return all(correlation(frame[y:y+h,x:x+w],ref)>.93 and
                np.abs(frame[y:y+h,x:x+w].astype(np.int16)-ref.astype(np.int16)).mean()<15
                for (x,y,w,h),ref in _tavern_kenki_anchors())
@@ -83,11 +89,12 @@ def surrender_screen(frame):
 
     All anchors must agree. An unknown or ambiguous frame never authorizes input.
     """
-    if not valid(frame): return None
+    if not valid(frame):
+        return None
     hits=[]
     for name,refs in _surrender_anchors().items():
         for (x,y,w,h),ref in refs:
-            tile=frame[y:y+h,x:x+w]
+            _tile=frame[y:y+h,x:x+w]
             if correlation(tile,ref)<.93 or np.abs(tile.astype(np.int16)-ref.astype(np.int16)).mean()>15:
                 break
         else:
@@ -102,16 +109,23 @@ def anchors():
                 for name,row in spec.items()}
 
 def classify(frame):
-    if not valid(frame): return dict(screen=None,unknown="layout_unknown")
+    if not valid(frame):
+        return dict(screen=None,unknown="layout_unknown")
     surrender=surrender_screen(frame)
-    if surrender: return dict(screen=surrender)
-    if world_prince(frame): return dict(screen="world_prince")
-    if prince_options(frame): return dict(screen="prince_options")
-    if tavern_kenki(frame): return dict(screen="tavern_kenki")
-    if prince_dialogue(frame): return dict(screen="prince_dialogue")
+    if surrender:
+        return dict(screen=surrender)
+    if world_prince(frame):
+        return dict(screen="world_prince")
+    if prince_options(frame):
+        return dict(screen="prince_options")
+    if tavern_kenki(frame):
+        return dict(screen="tavern_kenki")
+    if prince_dialogue(frame):
+        return dict(screen="prince_dialogue")
     hits=[]
     for name, refs in anchors().items():
-        if name=="deck_slots": continue
+        if name=="deck_slots":
+            continue
         scores=[]
         for (x,y,w,h),ref in refs:
             tile=frame[y:y+h,x:x+w]
@@ -120,9 +134,11 @@ def classify(frame):
             # Dialogue option icons are small and lose color detail after
             # resampling. All anchors must still pass together.
             threshold,limit=(.93,20) if name=="dialogue_options" else (.93,15)
-            if score<threshold or error>limit: break
+            if score<threshold or error>limit:
+                break
             scores.append(score)
-        if len(scores)==len(refs): hits.append((name,min(scores)))
+        if len(scores)==len(refs):
+            hits.append((name,min(scores)))
     # Options include the dialogue background. Prefer the more specific screen.
     if any(n=="dialogue_options" for n,_ in hits):
         hits=[h for h in hits if h[0]!="dialogue"]
@@ -162,7 +178,8 @@ CONTROLS={
 
 def card_details(cid,catalog):
     row=catalog.get(cid) if catalog else None
-    if row is None: return None
+    if row is None:
+        return None
     # Preserve source fields including type, cost and description.
     return dict(row)
 
@@ -171,13 +188,16 @@ def observe(frame, *, sections=None, profile="planning", catalog=None, faces=Non
     profiles={"minimal":("screen",), "planning":("screen","controls","cards","characters"),
               "input":("screen","controls"),"diagnostics":("screen","controls","cards","characters","evidence"),
               "full":("screen","controls","cards","characters","evidence")}
-    if profile not in profiles: raise ValueError("unknown profile")
+    if profile not in profiles:
+        raise ValueError("unknown profile")
     fields=set(profiles[profile] if sections is None else sections)
-    if fields-set(profiles["full"]): raise ValueError("unknown section")
+    if fields-set(profiles["full"]):
+        raise ValueError("unknown section")
     result=dict(schema="gil.encounter.v1")
     screen=classify(frame)
     name=screen.get("screen")
-    if "screen" in fields: result["screen"]=screen
+    if "screen" in fields:
+        result["screen"]=screen
     if "controls" in fields:
         result["controls"]=[dict(kind=k,box=list(b),index=i) for i,(k,b) in
                             enumerate(CONTROLS.get(name,[]))]
@@ -195,7 +215,8 @@ def observe(frame, *, sections=None, profile="planning", catalog=None, faces=Non
             if np.array_equal(frame[[174,205,237][i]-7:[174,205,237][i]+7,494:690],
                               _option_text()[i]):
                 control["label"]=labels[i]
-            else: control["label"]=None
+            else:
+                control["label"]=None
     if "controls" in fields and name=="deck_selector":
         result["deck_slots"]=[dict(slot=i, observation=deck_vision.locate_slot(frame,i,None))
                               for i in range(1,5)]
@@ -226,13 +247,16 @@ def observe(frame, *, sections=None, profile="planning", catalog=None, faces=Non
     if "characters" in fields:
         result["characters"]=[]
         if name=="deck_team":
-            if icons is None: result["characters_unknown"]="references_required"
+            if icons is None:
+                result["characters_unknown"]="references_required"
             else:
                 try:
                     result["characters"]=deck_vision.character_icons(frame,icons)
                     if characters:
-                        for row in result["characters"]: row["details"]=characters.get(row["id"])
-                except ValueError: result["characters_unknown"]="ambiguous_art"
+                        for row in result["characters"]:
+                            row["details"]=characters.get(row["id"])
+                except ValueError:
+                    result["characters_unknown"]="ambiguous_art"
     return result
 
 def _editor_verified(frame):

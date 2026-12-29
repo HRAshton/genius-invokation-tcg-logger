@@ -4,10 +4,12 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-from gil_replay.live_table import observe_live_table, observe_active_slot
-from gil_replay.live_screens import (preview_visible, preview_detail_visible,
-                                     visible_opponent_hand_count)
-
+from gil_replay.live_screens import (
+    preview_detail_visible,
+    preview_visible,
+    visible_opponent_hand_count,
+)
+from gil_replay.live_table import observe_active_slot, observe_live_table
 
 FIXTURES = Path(__file__).parent / "fixtures"
 

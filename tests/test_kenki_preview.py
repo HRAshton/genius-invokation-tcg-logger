@@ -3,6 +3,7 @@ from pathlib import Path
 
 import numpy as np
 from PIL import Image
+
 from gil_replay.preview_roster import scout_kenki_preview
 
 

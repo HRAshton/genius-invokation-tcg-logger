@@ -7,8 +7,8 @@ from pathlib import Path
 
 import numpy as np
 
-from .phone_widgets import correlation, valid
 from .field_objects import agreed
+from .phone_widgets import correlation, valid
 
 ART = {'support': ('timmie', 'golden_house', 'zhang'), 'summon': ('isotoma', 'pearl')}
 COUNTERS = {'timmie': 'support', 'golden_house': 'house', 'isotoma': 'summon', 'pearl': 'summon'}
@@ -134,6 +134,7 @@ def _catalog_support_references():
     non-support artwork as negative evidence and keep shared art ambiguous.
     """
     import cv2
+
     from .local_catalog import action_rows, rgb_templates
     by_art = {}
     for row in action_rows().values():
@@ -191,5 +192,5 @@ def observe_support_slots(first, second):
     a, b = read_support_slots(first), read_support_slots(second)
     if a is None or b is None:
         return None
-    return {side: [x if x == y else None for x, y in zip(a[side], b[side])]
+    return {side: [x if x == y else None for x, y in zip(a[side], b[side], strict=False)]
             for side in ('ours', 'opponent')}

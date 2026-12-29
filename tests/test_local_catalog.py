@@ -8,12 +8,17 @@ from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 import numpy as np
-
 from catalog_fixtures import require_snapshot_files
 
 from gil_replay.catalog import CatalogError, resolve_default_catalog
 from gil_replay.local_catalog import (
-    action_rows, bgr_templates, character_rows, load_snapshot, provenance, rgb_templates, snapshot_manifest,
+    action_rows,
+    bgr_templates,
+    character_rows,
+    load_snapshot,
+    provenance,
+    rgb_templates,
+    snapshot_manifest,
 )
 from gil_replay.visual_identity import CatalogVisualMatcher
 
@@ -110,7 +115,9 @@ class LocalCatalogTests(unittest.TestCase):
                 self.assertTrue(np.all(rgb_templates("characters")["portrait"] == 30))
 
     def test_explicit_missing_snapshot_fails(self):
-        with TemporaryDirectory() as temporary:
-            with patch.dict(os.environ, {"GIL_LOCAL_CATALOG_DIR": temporary}):
-                with self.assertRaises(CatalogError):
-                    resolve_default_catalog()
+        with (
+            TemporaryDirectory() as temporary,
+            patch.dict(os.environ, {"GIL_LOCAL_CATALOG_DIR": temporary}),
+            self.assertRaises(CatalogError),
+        ):
+            resolve_default_catalog()

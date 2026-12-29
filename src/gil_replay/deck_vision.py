@@ -1,10 +1,14 @@
 """Deck editor recognition using externally supplied catalog artwork."""
 import numpy as np
-from . import card_vision, phone_screens as screens
-from .phone_widgets import ASSETS, valid, gray, correlation, template
+
+from . import card_vision
+from . import phone_screens as screens
+from .phone_widgets import ASSETS, correlation, gray, template, valid
+
 
 def read_count(frame,x):
-    if not valid(frame) or not 0<=x<=731: return None
+    if not valid(frame) or not 0<=x<=731:
+        return None
     tile=gray(frame[119:130,x+33:x+41])
     scores=sorted(((correlation(tile,template(f"count-{n}")),n) for n in (1,2)),reverse=True)
     return scores[0][1] if scores[0][0]>.75 and scores[0][0]-scores[1][0]>.15 else None
@@ -24,7 +28,8 @@ def read_page(frame,catalog,faces,allow_uncertain=False):
     return rows
 
 def character_icons(frame,icons):
-    if not valid(frame) or len(icons)<2: raise ValueError("character portrait unverified")
+    if not valid(frame) or len(icons)<2:
+        raise ValueError("character portrait unverified")
     yy,xx=np.indices((64,64))
     mask=((xx-32)**2+(yy-32)**2<24**2)&~((xx<20)&(yy<20))
     team=[]
@@ -39,7 +44,8 @@ def character_icons(frame,icons):
 
 def locate_slot(frame,slot,regions):
     import cv2
-    if not valid(frame) or slot not in (1,2,3,4): return None
+    if not valid(frame) or slot not in (1,2,3,4):
+        return None
     x,w,center={1:(80,100,130),2:(275,100,325),3:(470,100,520),4:(665,90,710)}[slot]
     band=gray(frame[120:230])
     results=[]

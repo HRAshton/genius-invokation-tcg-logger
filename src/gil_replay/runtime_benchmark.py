@@ -22,7 +22,6 @@ from .ledger import verify_bundle
 from .proof import verify_proof_package
 from .stream import run_stream_logger
 
-
 _LIMITS = {
     "min_processing_realtime_factor": "min",
     "min_effective_processing_fps": "min",

@@ -3,8 +3,8 @@ from pathlib import Path
 
 import cv2
 import numpy as np
-from gil_replay.phone_screens import match_roster_art
 
+from gil_replay.phone_screens import match_roster_art
 
 
 class RecordedTests(unittest.TestCase):

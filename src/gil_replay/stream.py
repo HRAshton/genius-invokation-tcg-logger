@@ -28,6 +28,7 @@ from .segmentation import CardPresentationSegmenter as CardPresentationSegmenter
 from .segmentation import ElementalTuningSegmenter as ElementalTuningSegmenter
 from .segmentation import PhaseSegmenter as PhaseSegmenter
 
+
 def _peak_rss_bytes() -> int | None:
     """Return process peak resident memory using the native platform counter."""
     if os.name == "nt":

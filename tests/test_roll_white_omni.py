@@ -7,7 +7,6 @@ import numpy as np
 from gil_replay.dice_vision import read_faces
 
 
-
 class RecordedTests(unittest.TestCase):
     def test_white_omni_in_recorded_roll(self):
         frame = cv2.imread(str(Path(__file__).parent / 'fixtures/encounter/roll_white_omni.png'))

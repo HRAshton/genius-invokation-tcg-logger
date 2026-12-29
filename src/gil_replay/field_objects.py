@@ -4,8 +4,11 @@ Geometry, empty references and identity references are supplied by the host.
 No layout or object identity is assumed for an uncalibrated zone.
 """
 from dataclasses import dataclass
+
 import numpy as np
+
 from .phone_widgets import correlation, valid
+
 
 @dataclass(frozen=True)
 class Zone:
@@ -16,7 +19,8 @@ class Zone:
     occupied: np.ndarray | None = None
 
 def _matches(tile,ref):
-    if ref is None or tile.shape!=ref.shape or ref.size==0: return False
+    if ref is None or tile.shape!=ref.shape or ref.size==0:
+        return False
     return (correlation(tile,ref)>.95 and
             np.abs(tile.astype(np.int16)-ref.astype(np.int16)).mean()<=15)
 
@@ -24,14 +28,19 @@ def observe_zones(frame,zones):
     rows=[]
     for zone in zones:
         x,y,w,h=zone.box
-        state="unknown"; reason="uncalibrated"
+        state="unknown"
+        reason="uncalibrated"
         if valid(frame) and x>=0 and y>=0 and w>0 and h>0 and x+w<=772 and y+h<=360:
             tile=frame[y:y+h,x:x+w]
-            empty=_matches(tile,zone.empty); occupied=_matches(tile,zone.occupied)
+            empty=_matches(tile,zone.empty)
+            occupied=_matches(tile,zone.occupied)
             if empty!=occupied:
-                state="empty" if empty else "occupied"; reason="reference_match"
-            elif empty: reason="ambiguous_references"
-            else: reason="reference_unmatched"
+                state="empty" if empty else "occupied"
+                reason="reference_match"
+            elif empty:
+                reason="ambiguous_references"
+            else:
+                reason="reference_unmatched"
         rows.append(dict(side=zone.side,kind=zone.kind,box=list(zone.box),state=state,reason=reason))
     return rows
 
@@ -47,14 +56,18 @@ def inspect_object(frame, *, panel_verified, box, catalog, faces, allowed=None,
         result["unknown"]["panel"]="unverified"
         return result
     match=match_face(frame,box,catalog,faces,allowed=allowed)
-    if match: result.update(match)
-    else: result["unknown"]["id"]="ambiguous_art"
+    if match:
+        result.update(match)
+    else:
+        result["unknown"]["id"]="ambiguous_art"
     if usage is not None and usage_templates:
         x,y,w,h=usage
         tile=frame[y:y+h,x:x+w]
         counts=[n for n,ref in usage_templates.items() if _matches(tile,ref)]
-        if len(counts)==1: result["uses"]=counts[0]
-    if result["uses"] is None: result["unknown"]["uses"]="unverified"
+        if len(counts)==1:
+            result["uses"]=counts[0]
+    if result["uses"] is None:
+        result["unknown"]["uses"]="unverified"
     return result
 
 def stable_observations(first,second,keys):

@@ -28,7 +28,7 @@ def read_hp(rgb, x, y):
     gray = cv2.cvtColor(rgb[y-10:y+11, x-10:x+11], cv2.COLOR_RGB2GRAY)
     tiles, labels = _references()
     scores = {}
-    for tile, label in zip(tiles, labels):
+    for tile, label in zip(tiles, labels, strict=False):
         score = float(cv2.matchTemplate(gray, tile, cv2.TM_CCOEFF_NORMED).max())
         label = int(label)
         scores[label] = max(scores.get(label, -1), score)

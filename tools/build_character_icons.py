@@ -2,6 +2,7 @@
 import json
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+
 import cv2
 import numpy as np
 from fetch_card_art import fetch

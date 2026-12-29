@@ -20,7 +20,8 @@ def _kenki_preview_anchors():
 def scout_kenki_preview(frame):
     """Read the exact recorded Kenki challenge lineup, with all art verified."""
     from .phone_widgets import valid, correlation
-    if not valid(frame): return None
+    if not valid(frame):
+        return None
     for (x,y,w,h),ref in _kenki_preview_anchors():
         tile=frame[y:y+h,x:x+w]
         if correlation(tile,ref)<.93 or np.abs(tile.astype(np.int16)-ref.astype(np.int16)).mean()>15:
@@ -32,13 +33,17 @@ def selection_roster(frame, character_faces):
     """Read a three-character opening selection after verifying its controls."""
     from .phone_widgets import valid, gray, correlation
     from .phone_screens import regions
-    if not valid(frame) or not character_faces: return None
+    if not valid(frame) or not character_faces:
+        return None
     refs=regions().get('selection-new20',[])
-    if not refs: return None
+    if not refs:
+        return None
     (x,y,w,h),reference=refs[0]
-    if correlation(gray(frame[y:y+h,x:x+w]),reference)<.93: return None
+    if correlation(gray(frame[y:y+h,x:x+w]),reference)<.93:
+        return None
     matches=[_rank(frame,x,214,character_faces) for x in (277,355,434)]
-    if any(m is None for m in matches): return None
+    if any(m is None for m in matches):
+        return None
     ids=[int(m['key']) for m in matches]
     return ids if len(set(ids))==3 else None
 
@@ -53,7 +58,7 @@ def action_roster(frame, character_faces):
     matches=[_rank(frame,x,197 if i==slot else 214,character_faces)
              for i,x in enumerate((277,355,434))]
     ids=[]
-    for i,(match,x) in enumerate(zip(matches,(307,386,465))):
+    for i,(match,x) in enumerate(zip(matches,(307,386,465), strict=False)):
         if defeated(frame,x) is True and i!=slot:
             ids.append(None)
         elif match is not None:
@@ -74,7 +79,8 @@ def _selection_detail_anchors():
 
 def selection_detail(frame):
     from .phone_widgets import valid, correlation
-    if not valid(frame): return False
+    if not valid(frame):
+        return False
     return all(correlation(frame[y:y+h,x:x+w],ref)>.93 and
                np.abs(frame[y:y+h,x:x+w].astype(np.int16)-ref.astype(np.int16)).mean()<15
                for (x,y,w,h),ref in _selection_detail_anchors())
@@ -108,7 +114,7 @@ def selection_activate_button(frame):
 
 def selection_button_visible(frame):
     """Identify the selection control before a card has been marked."""
-    from .phone_widgets import valid, gray, correlation
+    from .phone_widgets import correlation, gray, valid
     if not valid(frame):
         return False
     (x,y,w,h),ref=_make_active_anchors()[0]
@@ -119,7 +125,8 @@ def selection_button_visible(frame):
 
 def selected_slot(frame):
     from .phone_widgets import valid
-    if not valid(frame): return None
+    if not valid(frame):
+        return None
     hits=[]
     for i,x in enumerate((307,386,465)):
         tile=frame[247:280,x-14:x+14].astype(np.int16)  # RGB

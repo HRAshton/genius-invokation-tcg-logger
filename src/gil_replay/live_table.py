@@ -7,11 +7,11 @@ without changing the observation schema.
 from __future__ import annotations
 
 from collections import Counter
-from typing import Any, Sequence
+from collections.abc import Sequence
+from typing import Any
 
 import numpy as np
 from PIL import Image
-
 
 PHONE_DICE_Y = (85, 104, 122, 141, 160, 179, 198, 217, 236, 255)
 

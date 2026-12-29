@@ -4,6 +4,8 @@ from pathlib import Path
 import cv2
 import numpy as np
 
+from catalog_fixtures import require_snapshot_files
+
 from gil_replay.local_catalog import rgb_templates
 from gil_replay.preview_roster import read_four_preview
 
@@ -14,7 +16,6 @@ def rgb(name):
     return cv2.cvtColor(cv2.imread(str(FIXTURES / name)), cv2.COLOR_BGR2RGB)
 
 
-from catalog_fixtures import require_snapshot_files
 
 
 class FourPreviewTests(unittest.TestCase):
