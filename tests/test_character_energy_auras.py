@@ -9,7 +9,11 @@ from PIL import Image
 from gil_replay.boundaries import BoundaryEvent
 from gil_replay.catalog import CardCatalog
 from gil_replay.character_tracking import CharacterFact, CharacterStateTracker
-from gil_replay.character_vision import local_energy_facts, positive_aura_facts
+from gil_replay.character_vision import (
+    local_energy_facts,
+    opponent_energy_facts,
+    positive_aura_facts,
+)
 from gil_replay.ledger import verify_bundle
 from gil_replay.recorder import MatchRecorder
 
@@ -31,6 +35,32 @@ class CharacterEnergyAuraTests(unittest.TestCase):
         masked = frame.copy()
         masked[221:230, 411:420] = 0
         self.assertEqual(local_energy_facts(masked, 0, (7, 10, 10), (None, 2, None)), ())
+
+    def test_reviewed_opponent_active_and_standby_energy(self):
+        for name, hp, active, expected in (
+            ("5-85", (9, 10, 10), 2, (0, 0, 1)),
+            ("5-40", (10, 10, 10), 0, (0, 0, 0)),
+        ):
+            with self.subTest(name=name):
+                frame = np.asarray(Image.open(FIXTURES / f"{name}.png").convert("RGB"))
+                row = (
+                    *(CharacterFact("opponent", i, "hp", value) for i, value in enumerate(hp)),
+                    CharacterFact("opponent", active, "active", 1),
+                )
+                capacities = (3, 3, 2)
+                self.assertEqual(opponent_energy_facts(frame, row, capacities), tuple(
+                    CharacterFact("opponent", i, "energy", value, capacities[i])
+                    for i, value in enumerate(expected)
+                ))
+                self.assertEqual(opponent_energy_facts(frame, row, (None, None, None)), ())
+                self.assertEqual(opponent_energy_facts(frame, row[:-1], capacities), ())
+                self.assertEqual(opponent_energy_facts(np.zeros_like(frame), row, capacities), ())
+                masked = frame.copy()
+                y = 69 if active == 0 else 53
+                masked[y-4:y+5, 334:343] = 100
+                self.assertFalse(any(
+                    fact.slot == 0 for fact in opponent_energy_facts(masked, row, capacities)
+                ))
 
     def test_ambiguous_pip_does_not_become_zero(self):
         frame = np.asarray(Image.open(FIXTURES / "5-85.png").convert("RGB"))
@@ -90,10 +120,17 @@ class CharacterEnergyAuraTests(unittest.TestCase):
                 payload={"slot": 1, "character_id": "known", "name_en": "Known"},
             )
             self.assertEqual(recorder.character_energy_capacities(), (None, 2, None))
+            recorder._append(
+                at_ms=0, kind="character_identified", actor="them",
+                payload={"slot": 2, "character_id": "other", "name_en": "Other"},
+            )
+            self.assertEqual(recorder.character_energy_capacities("opponent"), (None, None, 3))
+            enemy_energy = CharacterFact("opponent", 2, "energy", 2, 3)
+            enemy_wrong = CharacterFact("opponent", 0, "energy", 1, 2)
             energy = CharacterFact("player", 1, "energy", 1, 2)
             wrong = CharacterFact("player", 0, "energy", 1, 2)
             aura = CharacterFact("opponent", 1, "aura", "hydro")
-            facts = (energy, wrong, aura)
+            facts = (energy, wrong, aura, enemy_energy, enemy_wrong)
             recorder.record_character_state(0, facts)
             recorder.record_character_state(250, facts)
             recorder.record_character_state(500, facts)
@@ -103,6 +140,8 @@ class CharacterEnergyAuraTests(unittest.TestCase):
             state = recorder.writer.state["players"]
             self.assertEqual(state["us"]["characters"]["us.character_2"]["energy"], 1)
             self.assertIsNone(state["us"]["characters"]["us.character_1"]["energy"])
+            self.assertEqual(state["them"]["characters"]["them.character_3"]["energy"], 2)
+            self.assertIsNone(state["them"]["characters"]["them.character_1"]["energy"])
             self.assertIsNone(state["them"]["characters"]["them.character_2"]["auras"])
             unresolved = [
                 event for event in recorder.writer.events

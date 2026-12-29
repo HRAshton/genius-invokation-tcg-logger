@@ -15,7 +15,8 @@ import numpy as np
 from .atomic_files import atomic_write_bytes
 from .boundaries import BoundaryEvent
 from .catalog import CardCatalog
-from .character_tracking import CharacterFact, CharacterStateTracker
+from .character_tracking import CharacterFact, CharacterStateTracker, Side
+from .character_vision import character_fact_region
 from .hand_identity import (
     aggregate_action_hand_observations,
     reconcile_action_hand,
@@ -198,12 +199,12 @@ class MatchRecorder:
             "large card presentations and unresolved visual fingerprints",
             "field character fingerprints and catalog-backed English identities",
             "debounced HP and active slots on calibrated three-slot phone action fields",
-            "catalog-bound local energy and positive-only elemental icon observations",
+            "catalog-bound three-slot energy and positive-only elemental icon observations",
         ]
         unavailable_coverage = [
             "card play without a confirmed visual identity",
             "damage and healing",
-            "HP outside the calibrated action field; opponent energy and complete aura sets",
+            "HP and energy outside the calibrated action field; complete aura sets",
             "draw and discard",
             "statuses, summons and supports",
         ]
@@ -503,14 +504,15 @@ class MatchRecorder:
 
         return {0, 1, 2}
 
-    def character_energy_capacities(self) -> tuple[int | None, ...]:
+    def character_energy_capacities(self, side: Side = "player") -> tuple[int | None, ...]:
         """Resolve pip counts from pinned catalog identities, never a default."""
         if self.catalog is None:
             return (None, None, None)
-        player = self.writer.state["players"][self.observer_id]
+        actor = self.observer_id if side == "player" else self.opponent_id
+        player = self.writer.state["players"][actor]
         capacities: list[int | None] = []
         for slot in range(3):
-            character = player["characters"].get(f"{self.observer_id}.character_{slot + 1}", {})
+            character = player["characters"].get(f"{actor}.character_{slot + 1}", {})
             catalog_id = character.get("catalog_id")
             entity = self.catalog.characters.get(catalog_id, {}) if isinstance(catalog_id, str) else {}
             capacity = entity.get("max_energy")
@@ -558,10 +560,7 @@ class MatchRecorder:
                 if (
                     fact.field == "energy"
                     and fact.capacity is not None
-                    and (
-                        fact.side != "player"
-                        or self.character_energy_capacities()[fact.slot] != fact.capacity
-                    )
+                    and self.character_energy_capacities(fact.side)[fact.slot] != fact.capacity
                 ):
                     continue
                 maximum = character.get(f"max_{fact.field}")
@@ -583,6 +582,7 @@ class MatchRecorder:
                     **({"scope": "positive_only"} if fact.field == "aura" else {}),
                 },
                 confidence=0.8, detector="character-state-two-sample-v1",
+                region=character_fact_region(fact) if frame is not None else None,
             )
             self._journal("observation", at_ms, {
                 "match_id": self.match_id, "kind": "character_state", "evidence": evidence,

@@ -7,6 +7,7 @@ from typing import Any
 
 import cv2
 
+from .character_vision import character_fact_region
 from .presence import active_content_bounds
 from .vision import (
     DICE_CENTERS,
@@ -47,7 +48,7 @@ def source_crop(frame, viewport, content_bounds):
 
 def frame_elements(canonical, *, phase, details, field_dice, presentation, roster,
                    hand, tuning, banner, crop, zoom, source_size, hand_count=None,
-                   phase_score=None, controls=True):
+                   phase_score=None, controls=True, character_state=()):
     """Project detector regions to source pixels. Regions are not inferred hitboxes."""
     height, width = canonical.shape[:2]
     x0, y0, x1, y1 = crop
@@ -114,6 +115,10 @@ def frame_elements(canonical, *, phase, details, field_dice, presentation, roste
         x = 89 if banner.get("side") == "left" else 480
         add("action_banner", (x/772, 86/360, (x+167)/772, 126/360),
             side=banner.get("side"), identity=banner.get("label"))
+    for fact in character_state:
+        add(f"character_{fact.field}", character_fact_region(fact),
+            slot=fact.slot, side=fact.side, identity=fact.value,
+            basis="calibrated_sample_envelope")
     if controls:
         # These are calibrated control regions, not a general clickability test.
         from . import encounter_ui
@@ -156,7 +161,17 @@ class SpatialLog:
                 a, b, c, d = element["canonical_region"]
                 return (region[0] <= a + .001 and region[1] <= b + .001 and
                         region[2] >= c - .001 and region[3] >= d - .001)
-            ids = [e["id"] for e in (frame or {}).get("elements", []) if covered(e)]
+            candidates = (frame or {}).get("elements", [])
+            if obs.get("kind") == "character_state" and isinstance(obs.get("value"), dict):
+                value = obs["value"]
+                candidates = [
+                    e for e in candidates
+                    if e["kind"] == f"character_{value.get('field')}"
+                    and e["slot"] == value.get("slot")
+                    and e["side"] == value.get("actor_side")
+                    and e["identity"] == value.get("value")
+                ]
+            ids = [e["id"] for e in candidates if covered(e)]
             self.observation_elements[match_id, obs["id"]] = ids
             self.write(dict(record="observation_link", match_id=match_id, observation_id=obs["id"],
                             frame_id=obs["at_ms"] if frame is not None else None, element_ids=ids))

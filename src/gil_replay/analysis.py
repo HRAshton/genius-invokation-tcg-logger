@@ -72,6 +72,7 @@ class StreamFrameAnalyzer:
         self.next_hand_check_ms = 0
         self.expected_hand_count: int | None = 5
         self.character_energy_capacities = UNKNOWN_CAPACITIES
+        self.opponent_energy_capacities = UNKNOWN_CAPACITIES
         self._starting_hand_grace_until_ms = 0
         self._post_mulligan_candidate: tuple[str, ...] | None = None
         self._post_mulligan_candidate_count = 0
@@ -84,6 +85,7 @@ class StreamFrameAnalyzer:
         self.next_hand_check_ms = 0
         self.expected_hand_count = 5
         self.character_energy_capacities = UNKNOWN_CAPACITIES
+        self.opponent_energy_capacities = UNKNOWN_CAPACITIES
         self._starting_hand_grace_until_ms = 0
         self._post_mulligan_candidate = None
         self._post_mulligan_candidate_count = 0
@@ -244,6 +246,7 @@ class StreamFrameAnalyzer:
             phone = cv2.resize(canonical, (772, 360), interpolation=cv2.INTER_AREA)
             character_state = observe_character_state(
                 phone, capacities=self.character_energy_capacities,
+                opponent_capacities=self.opponent_energy_capacities,
             )
         banner = observe_action_banner(canonical) if field_view else None
         spatial = None
@@ -254,6 +257,7 @@ class StreamFrameAnalyzer:
                 presentation=card_presentation, roster=character_roster, hand=action_hand,
                 tuning=elemental_tuning, banner=banner,
                 hand_count=action_hand_count,
+                character_state=character_state,
                 phase_score=phase_score,
                 crop=source_crop(frame, presence.viewport, content_bounds), zoom=self.crop_zoom,
                 source_size=(frame.shape[1], frame.shape[0]),

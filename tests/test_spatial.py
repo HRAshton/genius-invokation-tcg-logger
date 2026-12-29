@@ -7,6 +7,8 @@ from types import SimpleNamespace
 import numpy as np
 from PIL import Image
 
+from gil_replay.character_tracking import CharacterFact
+from gil_replay.character_vision import character_fact_region
 from gil_replay.presence import normalize_viewport
 from gil_replay.spatial import SpatialLog, frame_elements, phone_field_elements, source_crop
 
@@ -70,6 +72,39 @@ class SpatialTests(unittest.TestCase):
         self.assertEqual(rows[1]["element_ids"], ["e0"])
         self.assertIsNone(rows[2]["frame_id"])
         self.assertEqual(rows[2]["evidence"][0]["element_ids"], ["e0"])
+
+    def test_character_fact_links_match_side_slot_field_and_value(self):
+        facts = (
+            CharacterFact("player", 1, "energy", 2, 3),
+            CharacterFact("opponent", 1, "hp", 8),
+            CharacterFact("opponent", 1, "active", 1),
+        )
+        geometry = frame_elements(
+            np.zeros((444, 960, 3), dtype=np.uint8), phase=None, details={},
+            field_dice=None, presentation=None, roster=None, hand=None,
+            tuning=None, banner=None, crop=(0, 0, 772, 360), zoom=None,
+            source_size=(772, 360), controls=False, character_state=facts,
+        )
+        self.assertEqual(geometry["elements"][0]["source_box"], [410, 208, 420, 254])
+        self.assertEqual(geometry["elements"][1]["basis"], "calibrated_sample_envelope")
+        self.assertEqual(geometry["elements"][1]["canonical_region"], character_fact_region(facts[1]))
+        writer = SimpleNamespace(
+            observations=[dict(
+                id="obs-0000", at_ms=100, kind="character_state",
+                value=dict(actor_side="opponent", slot=1, field="hp", value=8),
+                region=character_fact_region(facts[1]),
+            )],
+            events=[dict(seq=0, at_ms=100, evidence=["obs-0000"])],
+        )
+        with TemporaryDirectory() as temporary:
+            path = Path(temporary) / "spatial.ndjson"
+            log = SpatialLog(path)
+            log.frame(100, geometry)
+            log.sync("match", writer)
+            log.close()
+            rows = [json.loads(line) for line in path.read_text().splitlines()]
+        self.assertEqual(rows[1]["element_ids"], ["e1"])
+        self.assertEqual(rows[2]["evidence"][0]["element_ids"], ["e1"])
 
     def test_phone_projection_omits_unknowns(self):
         field = dict(dice=dict(verified=True, slots=["hydro", None]), roster=[123, None],

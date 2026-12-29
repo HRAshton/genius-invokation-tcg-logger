@@ -18,6 +18,30 @@ ENERGY_X = (338, 415, 493)
 UNKNOWN_CAPACITIES: tuple[int | None, ...] = (None, None, None)
 
 
+def character_fact_region(fact: CharacterFact) -> list[float] | None:
+    """Envelope of calibrated sample windows, not a detected object boundary."""
+    if not 0 <= fact.slot < 3:
+        return None
+    own = fact.side == "player"
+    x = HP_X[fact.slot]
+    center = CENTERS[fact.slot]
+    if fact.field == "hp" and fact.value == 0:
+        box = (center-26, 245, center+26, 281) if own else (center-26, 67, center+26, 119)
+    elif fact.field == "hp":
+        box = (x-15, 198, x+15, 237) if own else (x-15, 35, x+15, 81)
+    elif fact.field == "energy":
+        x = ENERGY_X[fact.slot]
+        box = (x-5, 208, x+5, 254) if own else (x-5, 48, x+5, 98)
+    elif fact.field == "aura":
+        box = (center-11, 179, center+11, 216) if own else (center-11, 19, center+11, 56)
+    elif fact.field == "active":
+        box = (center-30, 194, center-22, 204) if own else (x-15, 35, x+15, 81)
+    else:
+        return None
+    left, top, right, bottom = box
+    return [left/772, top/360, right/772, bottom/360]
+
+
 def opponent_facts(observation: dict[str, Any]) -> tuple[CharacterFact, ...]:
     """Translate the living-index result into stable reference slots.
 
@@ -85,6 +109,54 @@ def local_energy_facts(
     return tuple(facts)
 
 
+def opponent_energy_facts(
+    frame: np.ndarray,
+    row: tuple[CharacterFact, ...],
+    capacities: tuple[int | None, ...],
+) -> tuple[CharacterFact, ...]:
+    """Read energy on the reviewed three-slot opponent layout.
+
+    Active cards move down 16 pixels. Empty pips must show the calibrated
+    muted gold/brown color, not merely an arbitrary dark patch.
+    """
+    if not widgets.valid(frame) or len(capacities) != 3:
+        return ()
+    active = [fact.slot for fact in row if fact.side == "opponent" and fact.field == "active"]
+    if len(active) != 1 or not 0 <= active[0] < 3:
+        return ()
+    facts = []
+    for fact in row:
+        if (
+            fact.side != "opponent" or fact.field != "hp"
+            or type(fact.value) is not int or fact.value <= 0
+            or not 0 <= fact.slot < 3
+        ):
+            continue
+        slot = fact.slot
+        capacity = capacities[slot]
+        if type(capacity) is not int or not 1 <= capacity <= 3:
+            continue
+        x = ENERGY_X[slot]
+        top = 69 if slot == active[0] else 53
+        centers = [(x, top + 12 * index) for index in range(capacity)]
+        if not all(_opponent_pip_visible(frame, px, y) for px, y in centers):
+            continue
+        value = read_energy(frame, centers)["energy"]
+        if type(value) is int and 0 <= value <= capacity:
+            facts.append(CharacterFact("opponent", slot, "energy", value, capacity))
+    return tuple(facts)
+
+
+def _opponent_pip_visible(frame: np.ndarray, x: int, y: int) -> bool:
+    tile = frame[y-4:y+5, x-4:x+5]
+    if not np.ptp(tile, axis=(0, 1)).any():
+        return False
+    r, g, b = frame[y-2:y+3, x-2:x+3].mean((0, 1))
+    charged = r > 205 and g > 175 and r - b > 45
+    empty = 165 <= r < 195 and 145 <= g < 173 and 110 <= b <= 155 and r > g > b
+    return bool(charged or empty)
+
+
 def positive_aura_facts(
     frame: np.ndarray, side: Side, row: tuple[CharacterFact, ...],
 ) -> tuple[CharacterFact, ...]:
@@ -116,6 +188,7 @@ def positive_aura_facts(
 
 def observe_character_state(
     frame: np.ndarray, *, capacities: tuple[int | None, ...] = UNKNOWN_CAPACITIES,
+    opponent_capacities: tuple[int | None, ...] = UNKNOWN_CAPACITIES,
 ) -> tuple[CharacterFact, ...]:
     """Read visible facts on a positively identified settled phone field."""
     if not widgets.valid(frame) or not widgets.turn_indicator(frame):
@@ -130,6 +203,7 @@ def observe_character_state(
     enemy = opponent_facts(observe_enemy(frame))
     facts = list(enemy)
     facts.extend(positive_aura_facts(frame, "opponent", enemy))
+    facts.extend(opponent_energy_facts(frame, enemy, opponent_capacities))
     active = observe_active_slot(frame, CENTERS)
     slot = active["slot"]
     if not active["verified"] or type(slot) is not int or not 0 <= slot < 3:
