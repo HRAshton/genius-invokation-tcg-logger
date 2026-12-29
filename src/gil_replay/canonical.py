@@ -45,20 +45,15 @@ def strict_json_loads(raw: str | bytes) -> Any:
 
 
 def jcs_bytes(value: Any) -> bytes:
-    """RFC 8785 canonical bytes; never used for legacy replay or catalog hashes."""
+    """RFC 8785 canonical bytes for replay and proof seals."""
     import rfc8785
 
     return rfc8785.dumps(value)
 
 
 def replay_seal(body: dict[str, Any]) -> str:
-    if body.get("schema_version") == 4:
-        return hashlib.sha256(jcs_bytes(body)).hexdigest()
-    return sha256_value(body)
+    return hashlib.sha256(jcs_bytes(body)).hexdigest()
 
 
 def proof_seal(body: dict[str, Any]) -> str:
-    """Proof v1 uses legacy JSON; proof v2 uses RFC 8785."""
-    if body.get("version") == 2:
-        return hashlib.sha256(jcs_bytes(body)).hexdigest()
-    return sha256_value(body)
+    return hashlib.sha256(jcs_bytes(body)).hexdigest()

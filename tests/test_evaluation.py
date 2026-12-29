@@ -11,7 +11,7 @@ from gil_replay.ledger import LedgerWriter
 
 def _header() -> dict:
     return {
-        "schema_version": 1,
+        "schema_version": 4,
         "match_id": "evaluation-match",
         "observer_id": "player",
         "players": [

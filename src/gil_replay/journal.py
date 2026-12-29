@@ -39,6 +39,8 @@ def recover_journal(path: Path) -> dict[str, Any]:
                     header = item.get("header")
                     if not isinstance(header, dict):
                         raise JournalError("legacy journal lacks a recoverable header")
+                    if header.get("schema_version") != 4:
+                        raise JournalError("Unsupported replay schema version; recovery requires v4")
                     if header.get("match_id") != match_id:
                         raise JournalError("header match id mismatch")
                     writers[match_id] = LedgerWriter(header)

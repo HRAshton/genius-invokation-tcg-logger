@@ -258,8 +258,10 @@ def evaluate_dataset(
 
         expected = fixture.get("expected", {})
         final_state = bundle.get("final_state", {})
-        actual_round = final_state.get("round")
-        if actual_round is None or int(expected.get("round_count", -1)) != int(actual_round):
+        # Annotation round_count measures recorded transitions, not a guessed
+        # absolute round. No recorded transitions is zero even when state is unknown.
+        actual_round = sum(event["kind"] == "round_started" for event in bundle["events"])
+        if int(expected.get("round_count", -1)) != actual_round:
             state_errors.append(f"{fixture_id}: round count mismatch")
         expected_battle = expected.get("final_battle")
         if expected_battle and not _payload_contains(

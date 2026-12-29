@@ -78,10 +78,7 @@ def run_benchmark(
     *,
     fps: float = 4.0,
     policy_path: Path | None = None,
-    schema_version: int = 3,
 ) -> dict[str, Any]:
-    if schema_version not in {3, 4}:
-        raise EvaluationError("Benchmark replay version must be 3 or 4")
     if not math.isfinite(fps) or fps <= 0:
         raise EvaluationError("Benchmark fps must be finite and positive")
     annotations = load_annotations(annotations_path)
@@ -147,7 +144,6 @@ def run_benchmark(
                 video, observer_id=fixture.get("observer_id", "player"),
                 opponent_id=fixture.get("opponent_id", "opponent"),
                 match_id=f"benchmark-{index:04d}", fps=fps, catalog=catalog,
-                schema_version=schema_version,
             )
             verification = verify_bundle(bundle)
             if not verification["valid"]:
@@ -176,7 +172,7 @@ def run_benchmark(
             "visual_index_sha256": index_hash,
             "catalog": catalog.summary(),
             "fps": fps,
-            "replay_schema_version": schema_version,
+            "replay_schema_version": 4,
             "gil_version": __version__,
             "python": sys.version.split()[0],
             "platform": platform.platform(),

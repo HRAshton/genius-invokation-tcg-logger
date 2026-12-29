@@ -53,23 +53,20 @@ def _policy(path: Path | None) -> dict[str, Any]:
     return value
 
 
-def _worker(source: Path, catalog_path: Path, output: Path, fps: float, proof: bool,
-            schema_version: int) -> None:
+def _worker(source: Path, catalog_path: Path, output: Path, fps: float, proof: bool) -> None:
     # CPU time and peak RSS are for this fresh Python logger process, excluding
     # the FFmpeg child. Wall time includes decoding, recognition and output.
     cpu_started = time.process_time()
     catalog = CardCatalog.load(catalog_path)
     summary = run_stream_logger(str(source), output, fps=fps, catalog=catalog,
-                                proof_reports=proof, realtime=False, schema_version=schema_version)
+                                proof_reports=proof, realtime=False)
     summary["cpu_seconds"] = time.process_time() - cpu_started
     _write(output / "worker-result.json", summary)
 
 
-def _run_worker(source: Path, catalog: Path, output: Path, fps: float, proof: bool,
-                schema_version: int) -> dict[str, Any]:
+def _run_worker(source: Path, catalog: Path, output: Path, fps: float, proof: bool) -> dict[str, Any]:
     command = [sys.executable, "-m", "gil_replay.runtime_benchmark",
-               str(source), str(catalog), str(output), str(fps),
-               "--replay-version", str(schema_version)]
+               str(source), str(catalog), str(output), str(fps)]
     if proof:
         command.append("--proof")
     environment = dict(os.environ, GIL_CATALOG_OFFLINE="1", GIL_CATALOG_NPM_CHECK="0")
@@ -131,10 +128,7 @@ def run_runtime_benchmark(
     source: Path, catalog_path: Path, output: Path, *, expected_sha256: str,
     expected_matches: int, fps: float = 4.0, repeats: int = 3,
     proof: bool = False, policy_path: Path | None = None,
-    schema_version: int = 3,
 ) -> dict[str, Any]:
-    if schema_version not in {3, 4}:
-        raise ValueError("Benchmark replay version must be 3 or 4")
     if not math.isfinite(fps) or fps <= 0:
         raise ValueError("Analysis fps must be finite and positive")
     if type(repeats) is not int or repeats < 1:
@@ -161,7 +155,7 @@ def run_runtime_benchmark(
         metrics: dict[str, Any] = {}
         errors: list[str] = []
         try:
-            summary = _run_worker(source, catalog_path, directory, fps, proof, schema_version)
+            summary = _run_worker(source, catalog_path, directory, fps, proof)
             metrics, errors = _measure(summary, directory, expected_matches, proof)
             for key, limit in policy["limits"].items():
                 actual = metrics.get(key.split("_", 1)[1])
@@ -193,7 +187,7 @@ def run_runtime_benchmark(
             "source_sha256": source_hash, "catalog_sha256": catalog_hash,
             "visual_index_sha256": index_hash, "catalog": catalog.summary(),
             "analysis_fps": fps, "repeats": repeats, "proof_reports": proof,
-            "replay_schema_version": schema_version,
+            "replay_schema_version": 4,
             "expected_matches": expected_matches,
             "gil_version": __version__, "python": sys.version.split()[0],
             "platform": platform.platform(), "processor": platform.processor(),
@@ -224,6 +218,5 @@ if __name__ == "__main__":
     parser.add_argument("output", type=Path)
     parser.add_argument("fps", type=float)
     parser.add_argument("--proof", action="store_true")
-    parser.add_argument("--replay-version", type=int, choices=(3, 4), default=3)
     args = parser.parse_args()
-    _worker(args.source, args.catalog, args.output, args.fps, args.proof, args.replay_version)
+    _worker(args.source, args.catalog, args.output, args.fps, args.proof)

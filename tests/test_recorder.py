@@ -705,9 +705,11 @@ class MatchContextTests(unittest.TestCase):
                 for slot in range(5)
             ]
             recorder.semantic_phase = "action"
-            recorder.record_action_hand(1000, cards)
-            recorder.record_action_hand(3000, cards)
-            recorder.record_action_hand(5000, cards)
+            geometry = {"count": 5, "confidence": 0.96,
+                        "edge_positions": [0.3, 0.38, 0.46, 0.54, 0.62, 0.70]}
+            recorder.record_action_hand(1000, cards, count_observation=geometry)
+            recorder.record_action_hand(3000, cards, count_observation=geometry)
+            recorder.record_action_hand(5000, cards, count_observation=geometry)
             snapshots = [
                 event for event in recorder.writer.events if event["kind"] == "hand_snapshot"
             ]
@@ -1213,6 +1215,7 @@ class MatchContextTests(unittest.TestCase):
             )
             recorder.semantic_phase = "action"
             player = recorder.writer.state["players"]["player"]
+            player["hand_count"] = 5
             player["visible_hand"] = [
                 {"slot": slot, "match": {"entity_id": entity_id, "name_en": entity_id.upper()}}
                 for slot, entity_id in enumerate(("a", "b", "c", "d", "e"))
@@ -1440,7 +1443,7 @@ class MatchContextTests(unittest.TestCase):
             ]
             self.assertEqual(unresolved[-1]["payload"]["category"], "card_tuning_preview")
             self.assertEqual(unresolved[-1]["payload"]["reason"], "completion_not_confirmed")
-            self.assertEqual(recorder.writer.state["players"]["player"]["hand_count"], 5)
+            self.assertIsNone(recorder.writer.state["players"]["player"]["hand_count"])
 
     def test_missing_battle_counter_remains_unknown_at_match_end(self) -> None:
         for reason, victory in (("source_ended", False), ("result_screen", True)):
