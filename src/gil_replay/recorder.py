@@ -1,0 +1,2048 @@
+"""Match-local evidence, replay state and sealed output recording."""
+from __future__ import annotations
+
+import hashlib
+import json
+import shutil
+import tempfile
+from collections import Counter
+from pathlib import Path
+from typing import Any
+from urllib.parse import urlsplit, urlunsplit
+
+import numpy as np
+from scipy.optimize import linear_sum_assignment
+
+from .atomic_files import atomic_write_bytes
+from .boundaries import BoundaryEvent
+from .catalog import CardCatalog
+from .ledger import LedgerWriter, verify_bundle
+from .media import save_array_frame
+from .proof import build_live_proof_package, file_sha256
+from .visual_identity import hamming_distance
+
+_HAND_STATE_CONTINUITY_WINDOW_MS = 20_000
+
+
+def _players(observer_id: str, opponent_id: str) -> list[dict[str, Any]]:
+    return [
+        {
+            "id": player_id,
+            "hand_count": 5,
+            "deck_count": 25,
+            "characters": [
+                {"id": f"{player_id}.character_{index}", "max_hp": 10} for index in range(1, 4)
+            ],
+            "active_character": f"{player_id}.character_1",
+        }
+        for player_id in (observer_id, opponent_id)
+    ]
+
+
+def _safe_source_label(source: str) -> str:
+    # A media URL can contain credentials in its path as well as its query.
+    # Persist only the endpoint, not the remote resource name.
+    if "://" in source:
+        try:
+            parsed = urlsplit(source)
+            hostname = parsed.hostname
+            if not hostname:
+                return "remote-source"
+            if ":" in hostname:
+                hostname = f"[{hostname}]"
+            netloc = hostname if parsed.port is None else f"{hostname}:{parsed.port}"
+            return urlunsplit((parsed.scheme, netloc, "", "", ""))
+        except ValueError:
+            return "remote-source"
+    return Path(source).name or "local-source"
+
+
+def _merge_same_phase(left: dict[str, Any] | None, right: dict[str, Any]) -> dict[str, Any]:
+    """Merge repeated appearances of one logical phase and keep best choices."""
+    if left is None:
+        return dict(right)
+    left_details = left.get("details", {})
+    right_details = right.get("details", {})
+    left_rank = (
+        len(left_details.get("selected_positions", [])),
+        int(left.get("at_ms", 0)),
+        float(left.get("score", 0.0)),
+    )
+    right_rank = (
+        len(right_details.get("selected_positions", [])),
+        int(right.get("at_ms", 0)),
+        float(right.get("score", 0.0)),
+    )
+    detail_source = right if right_rank >= left_rank else left
+    score_source = (
+        right if float(right.get("score", 0.0)) >= float(left.get("score", 0.0)) else left
+    )
+    result = dict(score_source)
+    result["details"] = dict(detail_source.get("details", {}))
+    if str(result.get("label")) == "starting_hand":
+        initial_sources = [
+            details
+            for details in (left_details, right_details)
+            if details.get("initial_hand_cards")
+        ]
+        final_sources = [
+            details for details in (left_details, right_details) if details.get("final_hand_cards")
+        ]
+        if initial_sources:
+            initial = min(
+                initial_sources,
+                key=lambda details: int(details.get("initial_hand_at_ms", 0)),
+            )
+            result["details"]["initial_hand_cards"] = list(initial["initial_hand_cards"])
+            result["details"]["initial_hand_at_ms"] = int(
+                initial.get("initial_hand_at_ms", detail_source.get("at_ms", 0))
+            )
+            if "_initial_hand_proof_frame" in left:
+                result["_initial_hand_proof_frame"] = left["_initial_hand_proof_frame"]
+            elif "_initial_hand_proof_frame" in right:
+                result["_initial_hand_proof_frame"] = right["_initial_hand_proof_frame"]
+        if final_sources:
+            final = max(
+                final_sources,
+                key=lambda details: int(details.get("final_hand_at_ms", 0)),
+            )
+            result["details"]["final_hand_cards"] = list(final["final_hand_cards"])
+            result["details"]["final_hand_at_ms"] = int(
+                final.get("final_hand_at_ms", detail_source.get("at_ms", 0))
+            )
+            if "_final_hand_proof_frame" in right:
+                result["_final_hand_proof_frame"] = right["_final_hand_proof_frame"]
+            elif "_final_hand_proof_frame" in left:
+                result["_final_hand_proof_frame"] = left["_final_hand_proof_frame"]
+    result["at_ms"] = int(detail_source.get("at_ms", score_source.get("at_ms", 0)))
+    if "_proof_frame" in detail_source:
+        result["_proof_frame"] = detail_source["_proof_frame"]
+    result["start_ms"] = min(int(left["start_ms"]), int(right["start_ms"]))
+    result["end_ms"] = max(int(left["end_ms"]), int(right["end_ms"]))
+    result["samples"] = int(left.get("samples", 1)) + int(right.get("samples", 1))
+    return result
+
+
+class MatchRecorder:
+    def __init__(
+        self,
+        *,
+        output_directory: Path,
+        journal_path: Path,
+        session_id: str,
+        match_number: int,
+        match_id: str | None = None,
+        observer_id: str,
+        opponent_id: str,
+        source: str,
+        fps: float,
+        boundary: BoundaryEvent,
+        catalog: CardCatalog | None = None,
+        battle_counter_available: bool = True,
+        proof_report: bool = False,
+    ):
+        self.output_directory = output_directory
+        self.journal_path = journal_path
+        self.observer_id = observer_id
+        self.opponent_id = opponent_id
+        self.match_id = match_id or f"{session_id}-match-{match_number:04d}"
+        self.round_number = 0
+        self.semantic_phase = "setup"
+        self.current_battle_index = 1
+        self.current_battle_total: int | None = None
+        self.current_battle_round_starts = 0
+        self._battle_candidate: tuple[int, int] | None = None
+        self._battle_candidate_count = 0
+        self._field_dice_candidate: tuple[str, ...] | None = None
+        self._field_dice_candidate_count = 0
+        self._field_dice_candidate_at_ms: int | None = None
+        self._field_dice_max_gap_ms = max(750, round(2000 / fps))
+        self._last_field_dice: tuple[str, ...] | None = None
+        self._last_field_observation_ms = -1000
+        self._last_roster_observation_ms = -10_000
+        self._identified_characters: dict[tuple[str, int], str] = {}
+        self._roster_vote_history: dict[tuple[str, int], list[dict[str, Any]]] = {}
+        self._identified_character_promotion_metadata: dict[tuple[str, int], dict[str, float]] = {}
+        self._opponent_slot_visibility_observations: dict[int, int] = {0: 0, 1: 0, 2: 0}
+        self._roster_unresolved_logged = False
+        self._last_primary_card_ms: dict[str, int] = {}
+        self._last_primary_card_identity: dict[str, str] = {}
+        self._last_tuning_ms = -10_000
+        self._hand_candidate: int | None = None
+        self._hand_candidate_count = 0
+        self._hand_candidate_at_ms: int | None = None
+        self._hand_candidate_geometry: tuple[float, ...] | None = None
+        self._hand_candidate_observations: list[list[dict[str, Any]]] = []
+        self._last_hand_snapshot: tuple[str, ...] | None = None
+        self.pending_starting_hand: dict[str, Any] | None = None
+        self.pending_round_reroll: dict[str, Any] | None = None
+        self.pending_localized_phase_banner: dict[str, Any] | None = None
+        self.closed = False
+        self.last_at_ms = boundary.at_ms
+        self.catalog = catalog
+        source_path = Path(source).expanduser()
+        self._proof_source_path = source_path.resolve() if source_path.is_file() else None
+        self._proof_source_stat = (
+            self._proof_source_path.stat() if self._proof_source_path is not None else None
+        )
+        self.proof_report = proof_report
+        self.proof_path: Path | None = None
+        self._proof_frames: dict[int, Path] = {}
+        self._analyzed_frames_digest = hashlib.sha256()
+        self._analyzed_frame_count = 0
+        self._proof_temporary = (
+            tempfile.TemporaryDirectory(prefix=f"{self.match_id}-proof-", dir=output_directory)
+            if proof_report
+            else None
+        )
+        automatic_coverage = [
+            "match boundaries",
+            "phase screens",
+            "mulligan positions and fingerprints",
+            "visible local Starting Hand cards and catalog candidates",
+            "own dice faces",
+            "own reroll selection",
+            "action-field dice timeline",
+            "own victory result",
+            "large card presentations and unresolved visual fingerprints",
+            "field character fingerprints and catalog-backed English identities",
+        ]
+        unavailable_coverage = [
+            "card play without a confirmed visual identity",
+            "damage and healing",
+            "HP and energy",
+            "draw and discard",
+            "statuses, summons and supports",
+        ]
+        if battle_counter_available:
+            automatic_coverage.append("multi-battle fixed-position numeric glyphs when visible")
+        else:
+            unavailable_coverage.append("multi-battle numeric counter (tesseract unavailable)")
+        self.writer = LedgerWriter(
+            {
+                "schema_version": 3,
+                "match_id": self.match_id,
+                "observer_id": observer_id,
+                "opponent_id": opponent_id,
+                "source": {
+                    "kind": "stream",
+                    "uri": _safe_source_label(source),
+                    "analysis_fps": fps,
+                },
+                "catalog": catalog.summary() if catalog is not None else None,
+                "players": _players(observer_id, opponent_id),
+                "detector": {
+                    "name": "gil-stream-context",
+                    "version": "1.0.0rc1",
+                    "battle_counter_available": battle_counter_available,
+                    "battle_counter_method": "image geometry with optional tesseract OCR",
+                },
+                "boundary": {
+                    "start_confirmed_ms": boundary.at_ms,
+                    "field_present_since_ms": boundary.observed_since_ms,
+                    "start_reason": boundary.reason,
+                },
+                "coverage": {
+                    "automatic": automatic_coverage,
+                    "not_yet_automatic": unavailable_coverage,
+                    "grade": "bootstrap_incomplete",
+                },
+            }
+        )
+        event = self.writer.append(
+            at_ms=boundary.at_ms,
+            kind="match_started",
+            payload={"reason": boundary.reason, "observed_since_ms": boundary.observed_since_ms},
+        )
+        self._journal("match_started", boundary.at_ms, {"match_id": self.match_id, "event": event})
+        battle_event = self.writer.append(
+            at_ms=boundary.at_ms,
+            kind="battle_started",
+            payload={"index": 1, "total": None, "inferred": True, "entered_during_round": 0},
+        )
+        self._journal("event", boundary.at_ms, {"match_id": self.match_id, "event": battle_event})
+
+    def _is_duplicate_side_identity(self, side: str, slot: int, entity_id: str) -> bool:
+        return any(
+            known_side == side and known_slot != slot and known_id == entity_id
+            for (known_side, known_slot), known_id in self._identified_characters.items()
+        )
+
+    def _maybe_promote_character_consensus(
+        self,
+        *,
+        at_ms: int,
+        key: tuple[str, int],
+        actor: str,
+        visual_hash: str,
+        top_candidate: dict[str, Any],
+        evidence: str,
+        strict_early_consensus: bool = False,
+    ) -> bool:
+        # If this key is already identified, normally keep it frozen.
+        # However, allow replacement when substantially stronger new evidence
+        # appears to correct earlier mistaken promotions (avoids early freeze).
+        existing_id = self._identified_characters.get(key)
+        history = self._roster_vote_history.setdefault(key, [])
+        history.append(dict(top_candidate))
+        del history[:-30]
+        recent_history = history[-5:]
+        if existing_id is not None:
+            incoming_id = str(top_candidate.get("entity_id"))
+            if incoming_id == existing_id:
+                return True
+            incoming = [
+                candidate
+                for candidate in recent_history
+                if str(candidate.get("entity_id")) == incoming_id
+            ]
+            incoming_count = len(incoming)
+            existing_count = sum(
+                1 for candidate in recent_history if str(candidate.get("entity_id")) == existing_id
+            )
+            incoming_average_score = sum(
+                float(candidate.get("consensus_score", 0.0)) for candidate in incoming
+            ) / max(1, incoming_count)
+            incoming_average_confidence = sum(
+                float(candidate.get("confidence", 0.0)) for candidate in incoming
+            ) / max(1, incoming_count)
+            existing_metadata = self._identified_character_promotion_metadata.get(key, {})
+            existing_votes = int(existing_metadata.get("vote_count", 999))
+            existing_average_score = float(existing_metadata.get("average_score", 1.0))
+            existing_average_confidence = float(existing_metadata.get("average_confidence", 1.0))
+            existing_was_weak = (
+                existing_votes < 3
+                and existing_average_confidence < 0.80
+                and existing_average_score < 0.30
+            )
+            replacement_is_stronger = (
+                incoming_count >= 4
+                and incoming_count > existing_count
+                and incoming_count > existing_votes
+                and incoming_average_confidence >= 0.78
+                and incoming_average_score >= 0.25
+                and incoming_average_score >= existing_average_score
+            )
+            if not (existing_was_weak and replacement_is_stronger):
+                return True
+        if len(recent_history) < 3:
+            return False
+
+        voting_history = recent_history
+        counts: dict[str, int] = {}
+        score_totals: dict[str, float] = {}
+        names: dict[str, str] = {}
+        confidences: dict[str, list[float]] = {}
+        for candidate in voting_history:
+            candidate_id = str(candidate["entity_id"])
+            counts[candidate_id] = counts.get(candidate_id, 0) + 1
+            score_totals[candidate_id] = score_totals.get(candidate_id, 0.0) + float(
+                candidate.get("consensus_score", candidate.get("confidence", 0.0))
+            )
+            names[candidate_id] = str(candidate["name_en"])
+            confidences.setdefault(candidate_id, []).append(float(candidate.get("confidence", 0.0)))
+        ordered = sorted(
+            counts,
+            key=lambda candidate_id: (
+                counts[candidate_id],
+                score_totals[candidate_id],
+                candidate_id,
+            ),
+            reverse=True,
+        )
+        best_id = ordered[0]
+        best_count = counts[best_id]
+        second_count = counts[ordered[1]] if len(ordered) > 1 else 0
+        average_score = score_totals[best_id] / best_count
+        average_confidence = sum(confidences[best_id]) / len(confidences[best_id])
+        vote_share = best_count / len(voting_history)
+        strong_consensus = (
+            best_count >= (3 if strict_early_consensus else 2)
+            and best_count > second_count
+            and vote_share >= 0.4
+            and average_score >= 0.25
+            and (
+                average_confidence >= 0.80
+                or average_score >= 0.30
+                or (
+                    strict_early_consensus
+                    and best_count >= 3
+                    and vote_share == 1.0
+                    and average_confidence >= 0.78
+                )
+            )
+        )
+        repeated_low_contrast_consensus = (
+            key[0] == "opponent"
+            and best_count >= 4
+            and best_count > second_count
+            and vote_share >= 0.8
+            and average_confidence >= 0.775
+            and average_score >= 0.12
+        )
+        recent_consensus = strong_consensus or repeated_low_contrast_consensus
+        if recent_consensus and (
+            best_count > 2 or average_confidence >= 0.80 or average_score >= 0.30
+        ):
+            promotion_samples = len(voting_history)
+        else:
+            sustained_counts = Counter(str(candidate["entity_id"]) for candidate in history)
+            sustained_best_id, sustained_best_count = sustained_counts.most_common(1)[0]
+            sustained_second_count = (
+                sustained_counts.most_common(2)[1][1] if len(sustained_counts) > 1 else 0
+            )
+            sustained = [
+                candidate
+                for candidate in history
+                if str(candidate["entity_id"]) == sustained_best_id
+            ]
+            sustained_average_score = (
+                sum(float(candidate.get("consensus_score", 0.0)) for candidate in sustained)
+                / sustained_best_count
+            )
+            sustained_average_confidence = (
+                sum(float(candidate.get("confidence", 0.0)) for candidate in sustained)
+                / sustained_best_count
+            )
+            sustained_runner_up_score = 0.0
+            if sustained_second_count:
+                runner_up_id = sustained_counts.most_common(2)[1][0]
+                runner_up = [
+                    candidate
+                    for candidate in history
+                    if str(candidate["entity_id"]) == runner_up_id
+                ]
+                sustained_runner_up_score = (
+                    sum(float(candidate.get("consensus_score", 0.0)) for candidate in runner_up)
+                    / sustained_second_count
+                )
+            sustained_vote_share = sustained_best_count / len(history)
+            sustained_consensus = (
+                len(history) >= 12
+                and sustained_best_count >= 8
+                and sustained_best_count > sustained_second_count
+                and (
+                    sustained_vote_share >= 0.5
+                    or (
+                        sustained_vote_share >= 1 / 3
+                        and sustained_average_score - sustained_runner_up_score >= 0.10
+                    )
+                )
+                and sustained_average_confidence >= 0.775
+                and sustained_average_score >= 0.20
+            )
+            if not sustained_consensus:
+                return False
+            best_id = sustained_best_id
+            best_count = sustained_best_count
+            average_score = sustained_average_score
+            average_confidence = sustained_average_confidence
+            names[best_id] = str(sustained[-1]["name_en"])
+            promotion_samples = len(history)
+        if self._is_duplicate_side_identity(key[0], key[1], best_id):
+            return False
+        self._identified_characters[key] = best_id
+        # Track promotion metadata for future replacement decisions
+        self._identified_character_promotion_metadata[key] = {
+            "vote_count": best_count,
+            "average_score": average_score,
+            "average_confidence": average_confidence,
+        }
+        header_catalog = self.writer.header.get("catalog")
+        catalog_revision = (
+            str(header_catalog.get("revision", "")) if isinstance(header_catalog, dict) else ""
+        )
+        self._append(
+            at_ms=at_ms,
+            kind="character_identified",
+            actor=actor,
+            payload={
+                "slot": key[1],
+                "character_id": best_id,
+                "name_en": names[best_id],
+                "visual_hash": visual_hash,
+                "catalog_revision": catalog_revision,
+                "resolution": "temporal_multiview_consensus",
+                "battle_index": self.current_battle_index,
+                "samples": promotion_samples,
+                "vote_count": best_count,
+            },
+            confidence=min(0.95, max(0.70, average_confidence)),
+            evidence=[evidence],
+        )
+        return True
+
+    def _get_opponent_visible_slots(self) -> set[int]:
+        """
+        Detect which opponent slots are actually visible based on observation patterns.
+        Returns set of visible slot indices (typically {0, 1} for PvE, {0, 1, 2} for PvP).
+
+        Detection strategy: In PvE, only 2 opponent slots are visible. We detect this by
+        checking if slot 2 observations are dramatically lower than slots 0-1, using a
+        conservative threshold to catch visibility patterns early.
+        """
+        # Need at least 2 observations to distinguish patterns
+        total_obs = sum(self._opponent_slot_visibility_observations.values())
+        if total_obs < 2:
+            # Too early to tell
+            return {0, 1, 2}
+
+        # Check observation distribution across all slots
+        slot_0_obs = self._opponent_slot_visibility_observations.get(0, 0)
+        slot_1_obs = self._opponent_slot_visibility_observations.get(1, 0)
+        slot_2_obs = self._opponent_slot_visibility_observations.get(2, 0)
+
+        # If slots 0 and 1 are regularly observed but slot 2 is never observed, it's PvE
+        if slot_0_obs > 0 and slot_1_obs > 0 and slot_2_obs == 0:
+            return {0, 1}
+
+        # Also check if slot 2 is very rarely observed compared to the average of slots 0-1
+        avg_visible = (slot_0_obs + slot_1_obs) / 2 if (slot_0_obs + slot_1_obs) > 0 else 0
+        if avg_visible > 0 and slot_2_obs <= avg_visible * 0.05:
+            # Slot 2 is in <5% of observations while slots 0-1 are well-represented
+            return {0, 1}
+
+        return {0, 1, 2}
+
+    def record_character_roster(
+        self,
+        at_ms: int,
+        roster: list[dict[str, Any]],
+        frame: np.ndarray | None = None,
+    ) -> None:
+        if self.closed or at_ms - self._last_roster_observation_ms < 10_000:
+            return
+        self._last_roster_observation_ms = at_ms
+        self.record_proof_frame(at_ms, frame)
+        evidence = self.writer.observe(
+            at_ms=at_ms,
+            kind="character_roster",
+            value={"source": "main_field", "slots": roster},
+            confidence=0.8,
+            detector="fixed-slot-visual-hash-v1",
+        )
+        self._journal(
+            "observation",
+            at_ms,
+            {"match_id": self.match_id, "kind": "character_roster", "evidence": evidence},
+        )
+        unresolved = []
+        for item in roster:
+            side = str(item["actor_side"])
+            slot = int(item["slot"])
+            key = (side, slot)
+            match = item.get("match")
+
+            # Track visibility observations for opponent slots
+            if side == "opponent":
+                self._opponent_slot_visibility_observations[slot] = (
+                    self._opponent_slot_visibility_observations.get(slot, 0) + 1
+                )
+
+                # Check if this slot should be marked as invisible based on visibility pattern
+                visible_slots = self._get_opponent_visible_slots()
+                if slot not in visible_slots:
+                    # This opponent slot is not visible - mark as unresolved with reason
+                    unresolved.append(
+                        {
+                            "actor_side": side,
+                            "slot": slot,
+                            "visual_hash": item["visual_hash"],
+                            "candidates": list(item.get("candidates", [])),
+                            "visibility_reason": "opponent_slot_not_visible",
+                        }
+                    )
+                    continue
+
+            # If already identified, check if we should correct based on temporal consensus
+            if key in self._identified_characters:
+                # Only attempt correction if we have candidates (no direct match)
+                if match is None:
+                    candidates = list(item.get("candidates", []))
+                    actor = self.observer_id if side == "player" else self.opponent_id
+                    if candidates and self._maybe_promote_character_consensus(
+                        at_ms=at_ms,
+                        key=key,
+                        actor=actor,
+                        visual_hash=str(item["visual_hash"]),
+                        top_candidate=dict(candidates[0]),
+                        evidence=evidence,
+                        strict_early_consensus=(side == "player" and item.get("layout") == "tall"),
+                    ):
+                        continue
+                # Otherwise just skip this slot
+                continue
+
+            if match is None:
+                candidates = list(item.get("candidates", []))
+                actor = self.observer_id if side == "player" else self.opponent_id
+                if candidates and self._maybe_promote_character_consensus(
+                    at_ms=at_ms,
+                    key=key,
+                    actor=actor,
+                    visual_hash=str(item["visual_hash"]),
+                    top_candidate=dict(candidates[0]),
+                    evidence=evidence,
+                    strict_early_consensus=(side == "player" and item.get("layout") == "tall"),
+                ):
+                    continue
+                unresolved.append(
+                    {
+                        "actor_side": side,
+                        "slot": slot,
+                        "visual_hash": item["visual_hash"],
+                        "candidates": candidates,
+                    }
+                )
+                continue
+            entity_id = str(match["entity_id"])
+            if self._is_duplicate_side_identity(side, slot, entity_id):
+                continue
+            self._identified_characters[key] = entity_id
+            actor = self.observer_id if side == "player" else self.opponent_id
+            self._append(
+                at_ms=at_ms,
+                kind="character_identified",
+                actor=actor,
+                payload={
+                    "slot": slot,
+                    "character_id": entity_id,
+                    "name_en": str(match["name_en"]),
+                    "visual_hash": item["visual_hash"],
+                    "catalog_revision": str(match["catalog_revision"]),
+                    "battle_index": self.current_battle_index,
+                },
+                confidence=float(match["confidence"]),
+                evidence=[evidence],
+            )
+        if unresolved and not self._roster_unresolved_logged:
+            self._roster_unresolved_logged = True
+
+            # Separate visibility-based unresolved from catalog-based
+            visibility_unresolved = [u for u in unresolved if u.get("visibility_reason")]
+            catalog_unresolved = [u for u in unresolved if not u.get("visibility_reason")]
+
+            # Log catalog-related unresolved items
+            if catalog_unresolved:
+                self._append(
+                    at_ms=at_ms,
+                    kind="observation_unresolved",
+                    payload={
+                        "category": "character_roster",
+                        "reason": "catalog_identity_not_confirmed",
+                        "slots": [
+                            {k: v for k, v in u.items() if k != "visibility_reason"}
+                            for u in catalog_unresolved
+                        ],
+                    },
+                    confidence=0.8,
+                    evidence=[evidence],
+                )
+
+            # Log visibility-based unresolved items separately
+            if visibility_unresolved:
+                self._append(
+                    at_ms=at_ms,
+                    kind="observation_unresolved",
+                    payload={
+                        "category": "character_roster",
+                        "reason": "opponent_slot_not_visible",
+                        "description": "Opponent slot is not visible in the current battle UI (PvE or limited display)",
+                        "slots": [
+                            {k: v for k, v in u.items() if k != "visibility_reason"}
+                            for u in visibility_unresolved
+                        ],
+                    },
+                    confidence=0.8,
+                    evidence=[evidence],
+                )
+
+    def record_action_banner(self, episode: dict[str, Any]) -> None:
+        if self.closed:
+            return
+        at_ms = int(episode["at_ms"])
+        region = ([89 / 772, 86 / 360, 264 / 772, 126 / 360]
+                  if episode["side"] == "left"
+                  else [480 / 772, 86 / 360, 656 / 772, 126 / 360])
+        evidence = self.writer.observe(
+            at_ms=at_ms, kind="action_banner", value=episode,
+            confidence=float(episode["confidence"]), detector="skill-banner-v1",
+            region=region,
+        )
+        self._journal("observation", at_ms, {
+            "match_id": self.match_id, "kind": "action_banner", "evidence": evidence,
+        })
+
+    def record_card_presentation(self, segment: dict[str, Any]) -> None:
+        if self.closed:
+            return
+        at_ms = int(segment["at_ms"])
+        self.record_proof_frame(at_ms, segment.get("_proof_frame"))
+        evidence = self.writer.observe(
+            at_ms=at_ms,
+            kind="card_presentation",
+            value={key: value for key, value in segment.items() if key != "_proof_frame"},
+            confidence=float(segment["score"]),
+            detector="large-card-presentation-v1",
+            region=list(segment["region"]),
+        )
+        self._journal(
+            "observation",
+            at_ms,
+            {"match_id": self.match_id, "kind": "card_presentation", "evidence": evidence},
+        )
+        match = segment.get("match")
+        actor = self.observer_id if segment.get("actor_side") == "player" else self.opponent_id
+        previous_primary_ms = self._last_primary_card_ms.get(actor)
+        identity = str(match["entity_id"]) if match is not None else ""
+        repeated_identity = (
+            bool(identity) and self._last_primary_card_identity.get(actor) == identity
+        )
+        if previous_primary_ms is not None and (
+            at_ms - previous_primary_ms <= 3500
+            or (repeated_identity and at_ms - previous_primary_ms <= 5000)
+        ):
+            self._append(
+                at_ms=at_ms,
+                kind="observation_unresolved",
+                actor=actor,
+                payload={
+                    "category": "card_effect_followup",
+                    "candidate_action": "effect_resolution_or_draw_animation",
+                    "actor_side": segment.get("actor_side"),
+                    "reason": "within_previous_card_resolution_window",
+                    "previous_primary_at_ms": previous_primary_ms,
+                    "visual_hash": segment.get("visual_hash"),
+                    "candidates": segment.get("candidates", []),
+                },
+                confidence=float(segment["score"]),
+                evidence=[evidence],
+            )
+            return
+        self._last_primary_card_ms[actor] = at_ms
+        self._last_primary_card_identity[actor] = identity
+        if match is not None and self.catalog is not None:
+            event = self.writer.append_card_played(
+                at_ms=at_ms,
+                actor=actor,
+                card_id=str(match["entity_id"]),
+                catalog=self.catalog,
+                confidence=min(float(segment["score"]), float(match["confidence"])),
+                evidence=[evidence],
+                extra_payload={
+                    "recognition_source": "large_card_presentation",
+                    "visual_hash": segment.get("visual_hash"),
+                },
+            )
+            self._journal("event", at_ms, {"match_id": self.match_id, "event": event})
+            return
+        self._append(
+            at_ms=at_ms,
+            kind="observation_unresolved",
+            actor=actor,
+            payload={
+                "category": "card_action",
+                "candidate_action": "card_play_or_card_effect",
+                "actor_side": segment.get("actor_side"),
+                "reason": "catalog_identity_not_confirmed",
+                "visual_hash": segment.get("visual_hash"),
+                "candidates": segment.get("candidates", []),
+            },
+            confidence=float(segment["score"]),
+            evidence=[evidence],
+        )
+
+    def _confirmed_tuning_hand_decrease(self, segment: dict[str, Any]) -> bool:
+        start_ms = int(segment.get("start_ms", segment["at_ms"]))
+        end_ms = int(segment.get("end_ms", segment["at_ms"]))
+        for event in reversed(self.writer.events):
+            event_at_ms = int(event["at_ms"])
+            if event_at_ms < start_ms:
+                continue
+            if event_at_ms > end_ms + 2500:
+                continue
+            if event.get("kind") != "observation_unresolved":
+                continue
+            if event.get("actor") != self.observer_id:
+                continue
+            payload = event.get("payload", {})
+            if payload.get("category") != "hand_count_decrease":
+                continue
+            observed_count = int(payload.get("observed_count", -1))
+            if any(
+                snapshot.get("kind") == "hand_snapshot"
+                and snapshot.get("actor") == self.observer_id
+                and int(snapshot["at_ms"]) == event_at_ms
+                and int(snapshot.get("payload", {}).get("observed_count", -2)) == observed_count
+                for snapshot in self.writer.events
+            ):
+                return True
+        return False
+
+    def record_elemental_tuning(self, segment: dict[str, Any]) -> None:
+        if self.closed:
+            return
+        at_ms = int(segment["at_ms"])
+        if at_ms - self._last_tuning_ms <= 3500:
+            return
+        self._last_tuning_ms = at_ms
+        self.record_proof_frame(at_ms, segment.get("_proof_frame"))
+        evidence = self.writer.observe(
+            at_ms=at_ms,
+            kind="elemental_tuning_presentation",
+            value={key: value for key, value in segment.items() if key != "_proof_frame"},
+            confidence=float(segment["score"]),
+            detector="elemental-tuning-card-v1",
+            region=list(segment["region"]),
+        )
+        self._journal(
+            "observation",
+            at_ms,
+            {
+                "match_id": self.match_id,
+                "kind": "elemental_tuning_presentation",
+                "evidence": evidence,
+            },
+        )
+        if not self._confirmed_tuning_hand_decrease(segment):
+            self._append(
+                at_ms=at_ms,
+                kind="observation_unresolved",
+                actor=self.observer_id,
+                payload={
+                    "category": "card_tuning_preview",
+                    "candidate_action": "card_tuning",
+                    "reason": "completion_not_confirmed",
+                    "visual_hash": segment.get("visual_hash"),
+                    "candidates": segment.get("candidates", []),
+                },
+                visibility="private",
+                confidence=float(segment["score"]),
+                evidence=[evidence],
+            )
+            return
+        visible_hand = self.writer.state["players"][self.observer_id].get("visible_hand", [])
+        allowed_ids = {
+            str(candidate.get("entity_id"))
+            for card in visible_hand
+            if isinstance(card, dict)
+            for candidate in card.get("candidates", [])
+            if candidate.get("entity_id")
+        }
+        allowed_ids.update(
+            str(card.get("match", {}).get("entity_id"))
+            for card in visible_hand
+            if isinstance(card, dict) and card.get("match", {}).get("entity_id")
+        )
+        match = segment.get("match")
+        if match is not None and str(match.get("entity_id")) not in allowed_ids:
+            match = None
+        if match is None:
+            constrained = next(
+                (
+                    candidate
+                    for candidate in segment.get("candidates", [])
+                    if str(candidate.get("entity_id")) in allowed_ids
+                    and float(candidate.get("confidence", 0.0)) >= 0.82
+                ),
+                None,
+            )
+            if constrained is not None:
+                match = {
+                    **constrained,
+                    "resolution": "visible_hand_constrained_tuning",
+                }
+        if match is not None and self.catalog is not None:
+            payload = self.catalog.played_card_payload(str(match["entity_id"]))
+            payload.update(
+                {
+                    "recognition_source": "elemental_tuning_presentation",
+                    "visual_hash": segment.get("visual_hash"),
+                    "resolution": match.get("resolution", "visual_match"),
+                    "state_already_reconciled": True,
+                }
+            )
+            self._append(
+                at_ms=at_ms,
+                kind="card_tuned",
+                actor=self.observer_id,
+                payload=payload,
+                visibility="private",
+                confidence=min(float(segment["score"]), float(match["confidence"])),
+                evidence=[evidence],
+            )
+            return
+        self._append(
+            at_ms=at_ms,
+            kind="card_tuned",
+            actor=self.observer_id,
+            payload={
+                "count": 1,
+                "identity_status": "unresolved",
+                "recognition_source": "elemental_tuning_presentation",
+                "visual_hash": segment.get("visual_hash"),
+                "state_already_reconciled": True,
+            },
+            visibility="private",
+            confidence=float(segment["score"]),
+            evidence=[evidence],
+        )
+        self._append(
+            at_ms=at_ms,
+            kind="observation_unresolved",
+            actor=self.observer_id,
+            payload={
+                "category": "card_tuning",
+                "reason": "catalog_identity_not_confirmed",
+                "visual_hash": segment.get("visual_hash"),
+                "candidates": segment.get("candidates", []),
+            },
+            visibility="private",
+            confidence=float(segment["score"]),
+            evidence=[evidence],
+        )
+
+    @staticmethod
+    def _hand_fingerprint(cards: list[dict[str, Any]]) -> tuple[str, ...]:
+        return tuple(
+            str(item.get("match", {}).get("entity_id") or "unresolved")
+            for item in sorted(cards, key=lambda item: int(item.get("slot", -1)))
+        )
+
+    @staticmethod
+    def _hand_geometry(
+        count_observation: dict[str, Any] | None,
+    ) -> tuple[float, ...] | None:
+        if not count_observation:
+            return None
+        positions = count_observation.get("edge_positions")
+        if not isinstance(positions, list):
+            return None
+        try:
+            return tuple(float(value) for value in positions)
+        except (TypeError, ValueError):
+            return None
+
+    @staticmethod
+    def _compatible_hand_geometry(
+        previous: tuple[float, ...] | None,
+        current: tuple[float, ...] | None,
+    ) -> bool:
+        if previous is None or current is None:
+            return True
+        return len(previous) == len(current) and all(
+            abs(left - right) <= 0.03 for left, right in zip(previous, current, strict=True)
+        )
+
+    def _aggregate_action_hand_observations(self) -> list[dict[str, Any]]:
+        """Aggregate catalog rankings without treating rank jitter as geometry jitter."""
+        if not self._hand_candidate_observations:
+            return []
+        latest = [dict(card) for card in self._hand_candidate_observations[-1]]
+        observations_by_slot: dict[int, list[dict[str, Any]]] = {}
+        for observation in self._hand_candidate_observations:
+            for card in observation:
+                observations_by_slot.setdefault(int(card.get("slot", -1)), []).append(card)
+
+        for card in latest:
+            slot = int(card.get("slot", -1))
+            candidate_stats: dict[str, dict[str, Any]] = {}
+            for observed in observations_by_slot.get(slot, []):
+                candidates = list(observed.get("candidates", []))
+                for rank, candidate in enumerate(candidates):
+                    entity_id = str(candidate.get("entity_id", ""))
+                    if not entity_id:
+                        continue
+                    stats = candidate_stats.setdefault(
+                        entity_id,
+                        {
+                            "candidate": dict(candidate),
+                            "votes": 0,
+                            "top_votes": 0,
+                            "rank_score": 0,
+                            "rank_total": 0,
+                            "confidences": [],
+                            "view_votes": 0,
+                        },
+                    )
+                    stats["votes"] += 1
+                    stats["top_votes"] += int(rank == 0)
+                    stats["rank_score"] += len(candidates) - rank
+                    stats["rank_total"] += rank
+                    stats["confidences"].append(float(candidate.get("confidence", 0.0)))
+                    stats["view_votes"] = max(
+                        int(stats["view_votes"]),
+                        int(candidate.get("view_votes", 0)),
+                    )
+                    if float(candidate.get("confidence", 0.0)) > float(
+                        stats["candidate"].get("confidence", 0.0)
+                    ):
+                        stats["candidate"] = dict(candidate)
+
+            ordered = sorted(
+                candidate_stats.values(),
+                key=lambda stats: (
+                    int(stats["votes"]),
+                    int(stats["top_votes"]),
+                    int(stats["rank_score"]),
+                    sum(stats["confidences"]) / len(stats["confidences"]),
+                    str(stats["candidate"].get("entity_id", "")),
+                ),
+                reverse=True,
+            )
+            aggregated: list[dict[str, Any]] = []
+            for stats in ordered:
+                candidate = dict(stats["candidate"])
+                candidate["confidence"] = sum(stats["confidences"]) / len(stats["confidences"])
+                candidate["temporal_votes"] = int(stats["votes"])
+                candidate["temporal_top_votes"] = int(stats["top_votes"])
+                candidate["temporal_average_rank"] = float(stats["rank_total"]) / int(
+                    stats["votes"]
+                )
+                candidate["view_votes"] = int(stats["view_votes"])
+                aggregated.append(candidate)
+            card["candidates"] = aggregated
+        return latest
+
+    def _local_card_action_seen_in_current_battle(self, at_ms: int) -> bool:
+        for event in reversed(self.writer.events):
+            if int(event["at_ms"]) > at_ms:
+                continue
+            if event.get("kind") == "battle_started":
+                return False
+            if event.get("actor") == self.observer_id and event.get("kind") in {
+                "card_played",
+                "card_tuned",
+            }:
+                return True
+        return False
+
+    def _reconcile_action_hand(
+        self,
+        cards: list[dict[str, Any]],
+        *,
+        at_ms: int,
+    ) -> list[dict[str, Any]]:
+        """Globally assign prior identities to partial, ordered hand artwork."""
+        player = self.writer.state["players"][self.observer_id]
+        known_cards = [
+            card
+            for card in player.get("visible_hand", [])
+            if isinstance(card, dict) and card.get("match", {}).get("entity_id")
+        ]
+        result = [dict(card) for card in cards]
+        if not known_cards or not result:
+            return result
+
+        # A private dummy column per known card allows stale identities to be
+        # dropped instead of forcing every old name onto an unrelated crop.
+        dummy_score = 0.28
+        scores = np.full(
+            (len(known_cards), len(result) + len(known_cards)),
+            dummy_score,
+            dtype=np.float64,
+        )
+        candidate_by_pair: dict[tuple[int, int], dict[str, Any]] = {}
+        old_span = max(1, len(known_cards) - 1)
+        new_span = max(1, len(result) - 1)
+        for old_index, known in enumerate(known_cards):
+            known_match = known.get("match", {})
+            entity_id = str(known_match.get("entity_id", ""))
+            old_hash = str(known.get("visual_hash", ""))
+            for new_index, observed in enumerate(result):
+                candidates = list(observed.get("candidates", []))
+                candidate = next(
+                    (item for item in candidates if str(item.get("entity_id", "")) == entity_id),
+                    None,
+                )
+                if candidate is None:
+                    scores[old_index, new_index] = -1.0
+                    continue
+                rank = candidates.index(candidate)
+                confidence = float(candidate.get("confidence", 0.0))
+                catalog_score = max(0.0, confidence - 0.75) * 3.0
+                rank_bonus = max(0.0, 0.06 - 0.005 * rank)
+                position_delta = abs(old_index / old_span - new_index / new_span)
+                position_bonus = 0.08 * max(0.0, 1.0 - position_delta)
+                hash_bonus = 0.0
+                new_hash = str(observed.get("visual_hash", ""))
+                try:
+                    distance = hamming_distance(old_hash, new_hash)
+                except ValueError:
+                    distance = 64
+                if distance <= 28:
+                    hash_bonus = 0.25 * (28 - distance) / 28
+                scores[old_index, new_index] = (
+                    catalog_score + rank_bonus + position_bonus + hash_bonus
+                )
+                candidate_by_pair[(old_index, new_index)] = candidate
+
+        rows, columns = linear_sum_assignment(-scores)
+        assigned_old: set[int] = set()
+        assigned_new: set[int] = set()
+        for old_index, new_index in zip(rows.tolist(), columns.tolist(), strict=True):
+            if new_index >= len(result) or scores[old_index, new_index] <= dummy_score:
+                continue
+            candidate = candidate_by_pair[(old_index, new_index)]
+            assigned_old.add(old_index)
+            assigned_new.add(new_index)
+            result[new_index]["match"] = {
+                "entity_id": str(candidate["entity_id"]),
+                "entity_kind": str(candidate["entity_kind"]),
+                "name_en": str(candidate["name_en"]),
+                "distance": int(candidate["distance"]),
+                "confidence": float(candidate["confidence"]),
+                "catalog_revision": str(
+                    candidate.get(
+                        "catalog_revision",
+                        (self.writer.header.get("catalog") or {}).get("revision", ""),
+                    )
+                ),
+                "resolution": "global_known_hand_assignment",
+                "assignment_score": round(float(scores[old_index, new_index]), 6),
+            }
+
+        # Immediately after a confirmed local removal, an unchanged visible
+        # count represents the same identity multiset. Carry only that exact
+        # state across noisy crops; a draw or a different count invalidates it.
+        latest_hand_transition = next(
+            (
+                event
+                for event in reversed(self.writer.events)
+                if int(event["at_ms"]) <= at_ms
+                and event.get("actor") == self.observer_id
+                and event.get("kind") in {"card_played", "card_tuned", "cards_drawn"}
+            ),
+            None,
+        )
+        continuity_is_credible = (
+            len(result) == len(known_cards)
+            and latest_hand_transition is not None
+            and latest_hand_transition["kind"] in {"card_played", "card_tuned"}
+            and 0
+            <= at_ms - int(latest_hand_transition["at_ms"])
+            <= _HAND_STATE_CONTINUITY_WINDOW_MS
+        )
+        if continuity_is_credible:
+            remaining_old = [
+                index for index in range(len(known_cards)) if index not in assigned_old
+            ]
+            remaining_new = [index for index in range(len(result)) if index not in assigned_new]
+            if remaining_old:
+                continuity_scores = np.asarray(
+                    [
+                        [
+                            abs(old_index / old_span - new_index / new_span)
+                            for new_index in remaining_new
+                        ]
+                        for old_index in remaining_old
+                    ],
+                    dtype=np.float64,
+                )
+                continuity_rows, continuity_columns = linear_sum_assignment(continuity_scores)
+                for row, column in zip(
+                    continuity_rows.tolist(),
+                    continuity_columns.tolist(),
+                    strict=True,
+                ):
+                    old_index = remaining_old[row]
+                    new_index = remaining_new[column]
+                    previous_match = dict(known_cards[old_index]["match"])
+                    previous_match["resolution"] = "stable_hand_state_continuity"
+                    result[new_index]["match"] = previous_match
+        return result
+
+    def _resolve_new_action_identities(
+        self,
+        cards: list[dict[str, Any]],
+        *,
+        samples: int,
+    ) -> list[dict[str, Any]]:
+        """Confirm newly visible cards based on evidence strength and sample count.
+
+        With 2+ samples: allow identification at standard confidence thresholds.
+        With 1 sample: only identify if confidence is very high (0.85+) and margin is strong (0.02+).
+        """
+        result = [dict(card) for card in cards]
+        revision = str((self.writer.header.get("catalog") or {}).get("revision", ""))
+        unresolved = [card for card in result if not card.get("match", {}).get("entity_id")]
+        top_counts: dict[str, int] = {}
+        for card in unresolved:
+            candidates = list(card.get("candidates", []))
+            if candidates:
+                entity_id = str(candidates[0].get("entity_id", ""))
+                if entity_id:
+                    top_counts[entity_id] = top_counts.get(entity_id, 0) + 1
+        asserted_counts: dict[str, int] = {}
+        for card in result:
+            entity_id = str(card.get("match", {}).get("entity_id", ""))
+            if entity_id:
+                asserted_counts[entity_id] = asserted_counts.get(entity_id, 0) + 1
+        for card in result:
+            if card.get("match", {}).get("entity_id"):
+                continue
+            candidates = list(card.get("candidates", []))
+            if len(candidates) < 2:
+                continue
+            best, second = candidates[:2]
+            confidence = float(best.get("confidence", 0.0))
+            margin = confidence - float(second.get("confidence", 0.0))
+            entity_id = str(best.get("entity_id", ""))
+            collision = top_counts.get(entity_id, 0) > 1
+
+            # Stricter requirements for single-sample identifications
+            if samples < 2:
+                if confidence < 0.76 or margin < 0.0001 or asserted_counts.get(entity_id, 0) >= 2:
+                    continue
+            else:
+                if (
+                    confidence < 0.76
+                    or margin < 0.008
+                    or int(best.get("view_votes", 0)) < 2
+                    or int(best.get("temporal_votes", samples)) < 2
+                    or float(best.get("temporal_average_rank", 0.0)) > 1.0
+                    or asserted_counts.get(entity_id, 0) >= 2
+                    or (collision and (confidence < 0.86 or margin < 0.025))
+                ):
+                    continue
+
+            card["match"] = {
+                "entity_id": entity_id,
+                "entity_kind": str(best["entity_kind"]),
+                "name_en": str(best["name_en"]),
+                "distance": int(best["distance"]),
+                "confidence": confidence,
+                "catalog_revision": str(best.get("catalog_revision", revision)),
+                "resolution": "temporal_multiview_action_consensus",
+                "samples": samples,
+                "margin": round(margin, 6),
+            }
+            asserted_counts[entity_id] = asserted_counts.get(entity_id, 0) + 1
+        return result
+
+    def record_action_hand(
+        self,
+        at_ms: int,
+        cards: list[dict[str, Any]],
+        frame: np.ndarray | None = None,
+        count_observation: dict[str, Any] | None = None,
+    ) -> None:
+        """Record a stable, private snapshot of the exposed local Action hand."""
+        if self.closed or not cards or self.semantic_phase != "action":
+            return
+        cards = self._reconcile_action_hand(cards, at_ms=at_ms)
+        observed_count = len(cards)
+        geometry = self._hand_geometry(count_observation)
+        gap_is_compatible = (
+            self._hand_candidate_at_ms is None or at_ms - self._hand_candidate_at_ms <= 3500
+        )
+        if (
+            observed_count == self._hand_candidate
+            and gap_is_compatible
+            and self._compatible_hand_geometry(self._hand_candidate_geometry, geometry)
+        ):
+            self._hand_candidate_count += 1
+            self._hand_candidate_observations.append(cards)
+            del self._hand_candidate_observations[:-4]
+        else:
+            self._hand_candidate = observed_count
+            self._hand_candidate_count = 1
+            self._hand_candidate_observations = [cards]
+        self._hand_candidate_at_ms = at_ms
+        self._hand_candidate_geometry = geometry
+        if self._hand_candidate_count < 2:
+            return
+        cards = self._aggregate_action_hand_observations()
+        cards = self._reconcile_action_hand(cards, at_ms=at_ms)
+        cards = self._resolve_new_action_identities(
+            cards,
+            samples=self._hand_candidate_count,
+        )
+        fingerprint = self._hand_fingerprint(cards)
+        if fingerprint == self._last_hand_snapshot:
+            return
+        confidence = min(
+            (float(item.get("match", {}).get("confidence", 0.55)) for item in cards),
+            default=0.55,
+        )
+        current_count = int(self.writer.state["players"][self.observer_id]["hand_count"])
+        current_visible = self.writer.state["players"][self.observer_id].get("visible_hand", [])
+        known_before_ids = Counter(
+            str(card["match"]["entity_id"])
+            for card in current_visible
+            if isinstance(card, dict) and card.get("match", {}).get("entity_id")
+        )
+        known_after_ids = Counter(
+            str(card["match"]["entity_id"])
+            for card in cards
+            if isinstance(card, dict) and card.get("match", {}).get("entity_id")
+        )
+        known_before = sum(known_before_ids.values())
+        known_after = sum(known_after_ids.values())
+        count_confidence = float((count_observation or {}).get("confidence", confidence))
+        delta = observed_count - current_count
+        allowed_identity_losses = max(0, -delta)
+        missing_known_identities = known_before_ids - known_after_ids
+        identity_transition_is_credible = (
+            sum(missing_known_identities.values()) <= allowed_identity_losses
+        )
+        transition_is_credible = (
+            delta == 0
+            or (0 < delta <= 2 and count_confidence >= 0.875)
+            or (delta == -1 and count_confidence >= 0.875)
+        )
+        if delta > 0 and self.current_battle_round_starts <= 1:
+            transition_is_credible = (
+                transition_is_credible and self._local_card_action_seen_in_current_battle(at_ms)
+            )
+        transition_is_credible = transition_is_credible and identity_transition_is_credible
+        evidence_cards = cards
+        if not transition_is_credible:
+            evidence_cards = [
+                {key: value for key, value in card.items() if key != "match"} for card in cards
+            ]
+        self.record_proof_frame(at_ms, frame)
+        evidence = self.writer.observe(
+            at_ms=at_ms,
+            kind="action_hand",
+            value={
+                "source": "action_field",
+                "cards": evidence_cards,
+                "observed_count": observed_count,
+                "count_geometry": count_observation,
+            },
+            confidence=confidence,
+            detector="action-hand-top-visual-v1",
+        )
+        self._journal(
+            "observation",
+            at_ms,
+            {"match_id": self.match_id, "kind": "action_hand", "evidence": evidence},
+        )
+        if not transition_is_credible:
+            self._append(
+                at_ms=at_ms,
+                kind="observation_unresolved",
+                actor=self.observer_id,
+                payload={
+                    "category": "hand_count_transition",
+                    "reason": "implausible_geometry_or_identity_regression",
+                    "previous_count": current_count,
+                    "observed_count": observed_count,
+                    "count_confidence": count_confidence,
+                    "known_identities_before": known_before,
+                    "known_identities_after": known_after,
+                },
+                visibility="private",
+                confidence=count_confidence,
+                evidence=[evidence],
+            )
+            return
+        self._last_hand_snapshot = fingerprint
+        if observed_count > current_count:
+            self._append(
+                at_ms=at_ms,
+                kind="cards_drawn",
+                actor=self.observer_id,
+                payload={
+                    "count": observed_count - current_count,
+                    "source": "stable_hand_count_increase",
+                    "observed_hand_count": observed_count,
+                },
+                visibility="private",
+                confidence=count_confidence,
+                evidence=[evidence],
+            )
+        elif observed_count < current_count:
+            self._append(
+                at_ms=at_ms,
+                kind="observation_unresolved",
+                actor=self.observer_id,
+                payload={
+                    "category": "hand_count_decrease",
+                    "reason": "card_removal_action_not_observed",
+                    "previous_count": current_count,
+                    "observed_count": observed_count,
+                },
+                visibility="private",
+                confidence=count_confidence,
+                evidence=[evidence],
+            )
+        self._append(
+            at_ms=at_ms,
+            kind="hand_snapshot",
+            actor=self.observer_id,
+            payload={
+                "stage": "action_field",
+                "cards": cards,
+                "observed_count": observed_count,
+            },
+            visibility="private",
+            confidence=confidence,
+            evidence=[evidence],
+        )
+
+    @staticmethod
+    def _dice_delta(
+        previous: tuple[str, ...] | None, current: tuple[str, ...]
+    ) -> dict[str, dict[str, int]]:
+        def count(values: tuple[str, ...]) -> dict[str, int]:
+            result: dict[str, int] = {}
+            for value in values:
+                result[value] = result.get(value, 0) + 1
+            return result
+
+        before = count(previous or ())
+        after = count(current)
+        keys = sorted(before.keys() | after.keys())
+        return {
+            "added": {
+                key: after[key] - before.get(key, 0)
+                for key in keys
+                if after.get(key, 0) > before.get(key, 0)
+            },
+            "removed": {
+                key: before[key] - after.get(key, 0)
+                for key in keys
+                if before.get(key, 0) > after.get(key, 0)
+            },
+        }
+
+    def record_field_dice(
+        self,
+        at_ms: int,
+        details: dict[str, Any],
+        frame: np.ndarray | None = None,
+    ) -> None:
+        """Persist stable field snapshots and emit a semantic event on change."""
+        if self.closed:
+            return
+        faces = tuple(str(face) for face in details.get("faces", []))
+        candidate_is_contiguous = (
+            self._field_dice_candidate_at_ms is not None
+            and at_ms - self._field_dice_candidate_at_ms <= self._field_dice_max_gap_ms
+        )
+        if faces == self._field_dice_candidate and candidate_is_contiguous:
+            self._field_dice_candidate_count += 1
+        else:
+            self._field_dice_candidate = faces
+            self._field_dice_candidate_count = 1
+        self._field_dice_candidate_at_ms = at_ms
+        required_samples = 8 if not faces else 4
+        if self._field_dice_candidate_count < required_samples:
+            return
+        if at_ms - self._last_field_observation_ms < 1000:
+            return
+
+        self._last_field_observation_ms = at_ms
+        confidences = [float(value) for value in details.get("face_confidences", [])]
+        confidence = min(confidences, default=0.72)
+        observation_value = {
+            "source": "action_field",
+            "faces": list(faces),
+            "counts": details.get("counts", {}),
+            "total": len(faces),
+            "slot_measurements": details.get("slot_measurements", []),
+        }
+        evidence = self.writer.observe(
+            at_ms=at_ms,
+            kind="field_dice_pool",
+            value=observation_value,
+            confidence=confidence,
+            detector="field-dice-hsv-v1",
+            region=details.get("region"),
+        )
+        self._journal(
+            "observation",
+            at_ms,
+            {"match_id": self.match_id, "kind": "field_dice_pool", "evidence": evidence},
+        )
+        if faces == self._last_field_dice:
+            return
+        if self._last_field_dice is not None and sorted(faces) == sorted(self._last_field_dice):
+            return
+
+        self.record_proof_frame(at_ms, frame)
+        previous = self._last_field_dice
+        self._last_field_dice = faces
+        self._append(
+            at_ms=at_ms,
+            kind="dice_pool_observed",
+            actor=self.observer_id,
+            payload={
+                "source": "action_field",
+                "faces": list(faces),
+                "counts": details.get("counts", {}),
+                "total": len(faces),
+                "previous_total": len(previous or ()),
+                "delta": self._dice_delta(previous, faces),
+                "round": self.round_number,
+                "battle_index": self.current_battle_index,
+            },
+            visibility="private",
+            evidence=[evidence],
+            confidence=confidence,
+        )
+
+    def _journal(self, record: str, at_ms: int, value: dict[str, Any]) -> None:
+        item = {"record": record, "at_ms": at_ms, **value}
+        with self.journal_path.open("a", encoding="utf-8") as stream:
+            stream.write(json.dumps(item, ensure_ascii=False, separators=(",", ":")) + "\n")
+            stream.flush()
+
+    def _append(self, **values: Any) -> dict[str, Any]:
+        event = self.writer.append(**values)
+        self._journal("event", int(event["at_ms"]), {"match_id": self.match_id, "event": event})
+        return event
+
+    def record_analyzed_frame(self, at_ms: int, frame: np.ndarray) -> None:
+        if not self.proof_report or self.closed:
+            return
+        self._analyzed_frames_digest.update(int(at_ms).to_bytes(8, "big", signed=False))
+        self._analyzed_frames_digest.update(frame.tobytes())
+        self._analyzed_frame_count += 1
+
+    def record_proof_frame(self, at_ms: int, frame: np.ndarray | None) -> None:
+        if not self.proof_report or frame is None or self._proof_temporary is None:
+            return
+        at_ms = int(at_ms)
+        destination = Path(self._proof_temporary.name) / f"{at_ms:010d}ms.jpg"
+        save_array_frame(frame, destination, redact=True)
+        self._proof_frames[at_ms] = destination
+
+    def record_battle_counter(
+        self,
+        at_ms: int,
+        counter: dict[str, Any],
+        frame: np.ndarray | None = None,
+    ) -> None:
+        if self.closed:
+            return
+        index, total = int(counter["index"]), int(counter["total"])
+        candidate = (index, total)
+        if candidate == self._battle_candidate:
+            self._battle_candidate_count += 1
+        else:
+            self._battle_candidate = candidate
+            self._battle_candidate_count = 1
+        if self._battle_candidate_count < 2:
+            return
+        if index < self.current_battle_index:
+            return
+        if index == self.current_battle_index and total == self.current_battle_total:
+            return
+
+        self.record_proof_frame(at_ms, frame)
+
+        confidence = float(counter.get("confidence", 0.9))
+        method = str(counter.get("method", "tesseract"))
+        evidence = self.writer.observe(
+            at_ms=at_ms,
+            kind="battle_counter",
+            value={
+                "index": index,
+                "total": total,
+                "text": counter.get("text"),
+                "method": method,
+            },
+            confidence=confidence,
+            detector=f"battle-counter-{method.replace('_', '-')}-v1",
+            region=[0.755, 0.018, 0.839, 0.153],
+        )
+        self._journal(
+            "observation",
+            at_ms,
+            {
+                "match_id": self.match_id,
+                "kind": "battle_counter",
+                "value": candidate,
+                "evidence": evidence,
+            },
+        )
+        common = {"evidence": [evidence], "confidence": confidence}
+        if index == self.current_battle_index:
+            self.current_battle_total = total
+            self._append(
+                at_ms=at_ms,
+                kind="battle_counter_observed",
+                payload={"index": index, "total": total, "inferred": False},
+                **common,
+            )
+            return
+
+        self._append(
+            at_ms=at_ms,
+            kind="battle_ended",
+            payload={
+                "index": self.current_battle_index,
+                "total": total,
+                "reason": "counter_advanced",
+            },
+            **common,
+        )
+        self.current_battle_index = index
+        self.current_battle_total = total
+        self.current_battle_round_starts = 0
+        self._append(
+            at_ms=at_ms,
+            kind="battle_started",
+            payload={
+                "index": index,
+                "total": total,
+                "inferred": False,
+                "entered_during_round": self.round_number,
+            },
+            **common,
+        )
+        self._append(
+            at_ms=at_ms,
+            kind="character_roster_reset",
+            actor=self.opponent_id,
+            payload={"battle_index": index, "reason": "new_battle"},
+            **common,
+        )
+        opponent_keys = [key for key in self._identified_characters if key[0] == "opponent"]
+        for key in opponent_keys:
+            self._identified_characters.pop(key, None)
+            self._roster_vote_history.pop(key, None)
+            self._identified_character_promotion_metadata.pop(key, None)
+        self._opponent_slot_visibility_observations = {0: 0, 1: 0, 2: 0}
+        self._roster_unresolved_logged = False
+        self._last_roster_observation_ms = -10_000
+
+    def _observe_segment(self, segment: dict[str, Any]) -> tuple[str, dict[str, Any]]:
+        label = str(segment["label"])
+        at_ms = int(segment["at_ms"])
+        details = segment.get("details", {})
+        self.record_proof_frame(at_ms, segment.get("_proof_frame"))
+        evidence = self.writer.observe(
+            at_ms=at_ms,
+            kind="screen_phase",
+            value={
+                "label": label,
+                "start_ms": int(segment["start_ms"]),
+                "end_ms": int(segment["end_ms"]),
+                "details": details,
+            },
+            confidence=float(segment["score"]),
+            detector="phase-template-v1",
+        )
+        self._journal(
+            "observation",
+            at_ms,
+            {
+                "match_id": self.match_id,
+                "kind": "screen_phase",
+                "label": label,
+                "evidence": evidence,
+            },
+        )
+        return evidence, {"evidence": [evidence], "confidence": float(segment["score"])}
+
+    def _flush_starting_hand(self) -> None:
+        segment = self.pending_starting_hand
+        if segment is None:
+            return
+        self.pending_starting_hand = None
+        details = segment.get("details", {})
+        evidence, common = self._observe_segment(segment)
+        self._append(
+            at_ms=int(segment["start_ms"]),
+            kind="phase_changed",
+            payload={"phase": "mulligan"},
+            **common,
+        )
+        self._append(
+            at_ms=int(segment["at_ms"]),
+            kind="mulligan_selected",
+            actor=self.observer_id,
+            payload={
+                "positions": details.get("selected_positions", []),
+                "initial_cards": details.get("card_fingerprints", []),
+            },
+            visibility="private",
+            evidence=[evidence],
+            confidence=float(segment["score"]),
+        )
+        initial_cards = list(details.get("initial_hand_cards", []))
+        final_cards = list(details.get("final_hand_cards", []))
+        hand_cards = list(details.get("hand_cards", []))
+        snapshots: list[tuple[str, int, list[dict[str, Any]], np.ndarray | None]]
+        if initial_cards or final_cards:
+            snapshots = []
+            if initial_cards:
+                snapshots.append(
+                    (
+                        "initial_hand",
+                        int(details.get("initial_hand_at_ms", segment["at_ms"])),
+                        initial_cards,
+                        segment.get("_initial_hand_proof_frame"),
+                    )
+                )
+            if final_cards:
+                snapshots.append(
+                    (
+                        "final_starting_hand",
+                        int(details.get("final_hand_at_ms", segment["at_ms"])),
+                        final_cards,
+                        segment.get("_final_hand_proof_frame"),
+                    )
+                )
+        elif hand_cards:
+            snapshots = [
+                (
+                    "starting_hand",
+                    int(segment["at_ms"]),
+                    hand_cards,
+                    segment.get("_proof_frame"),
+                )
+            ]
+        else:
+            snapshots = []
+        for stage, at_ms, cards, proof_frame in snapshots:
+            self.record_proof_frame(at_ms, proof_frame)
+            hand_evidence = self.writer.observe(
+                at_ms=at_ms,
+                kind="starting_hand_cards",
+                value={"stage": stage, "cards": cards},
+                confidence=float(segment["score"]),
+                detector="starting-hand-visual-v2",
+            )
+            self._journal(
+                "observation",
+                at_ms,
+                {
+                    "match_id": self.match_id,
+                    "kind": "starting_hand_cards",
+                    "evidence": hand_evidence,
+                },
+            )
+            self._append(
+                at_ms=at_ms,
+                kind="hand_snapshot",
+                actor=self.observer_id,
+                payload={
+                    "stage": stage,
+                    "cards": cards,
+                    "selected_for_mulligan": details.get("selected_positions", []),
+                },
+                visibility="private",
+                evidence=[hand_evidence],
+                confidence=float(segment["score"]),
+            )
+
+    def _flush_round_reroll(self) -> None:
+        segment = self.pending_round_reroll
+        if segment is None:
+            return
+        self.pending_round_reroll = None
+        details = segment.get("details", {})
+        evidence, common = self._observe_segment(segment)
+        if self.current_battle_round_starts > 0:
+            for actor in (self.observer_id, self.opponent_id):
+                deck_count = int(self.writer.state["players"][actor]["deck_count"])
+                draw_count = min(2, max(0, deck_count))
+                if draw_count:
+                    self._append(
+                        at_ms=int(segment["start_ms"]),
+                        kind="cards_drawn",
+                        actor=actor,
+                        payload={
+                            "count": draw_count,
+                            "source": "round_start_rule",
+                            "identities_visible": actor == self.observer_id,
+                        },
+                        visibility="private" if actor == self.observer_id else "public",
+                        evidence=[evidence],
+                        confidence=float(segment["score"]),
+                    )
+        self.current_battle_round_starts += 1
+        self._append(
+            at_ms=int(segment["start_ms"]),
+            kind="round_started",
+            payload={
+                "round": self.round_number,
+                "phase": "roll",
+                "battle_index": self.current_battle_index,
+                "round_started_in_battle": self.current_battle_round_starts,
+            },
+            **common,
+        )
+        confidences = details.get("face_confidences", [])
+        faces = details.get("faces", [])
+        self._append(
+            at_ms=int(segment["start_ms"]),
+            kind="dice_rolled",
+            actor=self.observer_id,
+            payload={
+                "source": "roll_screen",
+                "stage": "before_reroll",
+                "faces": faces,
+                "counts": details.get("counts", {}),
+                "total": len(faces),
+                "face_confidences": confidences,
+                "face_measurements": details.get("face_measurements", []),
+            },
+            visibility="private",
+            evidence=[evidence],
+            confidence=min(confidences, default=float(segment["score"])),
+        )
+        positions = details.get("selected_positions", [])
+        selected_faces = [faces[index] for index in positions if index < len(faces)]
+        self._append(
+            at_ms=int(segment["at_ms"]),
+            kind="dice_reroll_selected",
+            actor=self.observer_id,
+            payload={
+                "positions": positions,
+                "faces": selected_faces,
+                "before_faces": faces,
+                "kept_faces": [face for index, face in enumerate(faces) if index not in positions],
+                "selected_counts": self._count_faces(selected_faces),
+                "context": "round_start",
+                "source": "reroll_screen",
+            },
+            visibility="private",
+            **common,
+        )
+
+    def _record_action_reroll(self, segment: dict[str, Any]) -> None:
+        details = segment.get("details", {})
+        evidence, common = self._observe_segment(segment)
+        faces = details.get("faces", [])
+        positions = details.get("selected_positions", [])
+        selected_faces = [faces[index] for index in positions if index < len(faces)]
+        self._append(
+            at_ms=int(segment["at_ms"]),
+            kind="dice_reroll_selected",
+            actor=self.observer_id,
+            payload={
+                "positions": positions,
+                "faces": selected_faces,
+                "before_faces": faces,
+                "kept_faces": [face for index, face in enumerate(faces) if index not in positions],
+                "selected_counts": self._count_faces(selected_faces),
+                "context": "action_effect",
+                "source": "reroll_screen",
+            },
+            visibility="private",
+            evidence=[evidence],
+            confidence=common["confidence"],
+        )
+
+    def _infer_localized_end_before_roll(self, segment: dict[str, Any]) -> bool:
+        banner = self.pending_localized_phase_banner
+        self.pending_localized_phase_banner = None
+        if banner is None or self.semantic_phase != "action":
+            return False
+        gap_ms = int(segment["start_ms"]) - int(banner["end_ms"])
+        if not 0 <= gap_ms <= 6500:
+            return False
+        self._append(
+            at_ms=int(segment["start_ms"]),
+            kind="phase_changed",
+            payload={
+                "phase": "end",
+                "inferred": True,
+                "source": "localized_banner_before_roll_screen",
+                "banner_at_ms": int(banner["at_ms"]),
+            },
+            evidence=[str(banner["_evidence"])],
+            confidence=float(banner["score"]),
+        )
+        self.semantic_phase = "end"
+        return True
+
+    def _recent_localized_banner_precedes(self, segment: dict[str, Any]) -> bool:
+        banner = self.pending_localized_phase_banner
+        if banner is None or self.semantic_phase != "action":
+            return False
+        gap_ms = int(segment["start_ms"]) - int(banner["end_ms"])
+        return 0 <= gap_ms <= 6500
+
+    def record_segment(self, segment: dict[str, Any]) -> None:
+        if self.closed:
+            return
+        label = str(segment["label"])
+        details = segment.get("details", {})
+        at_ms = int(segment["at_ms"])
+        self.last_at_ms = max(self.last_at_ms, at_ms)
+        if label == "starting_hand":
+            self.pending_starting_hand = _merge_same_phase(self.pending_starting_hand, segment)
+            return
+
+        self._flush_starting_hand()
+
+        if label == "localized_phase_banner":
+            evidence, common = self._observe_segment(segment)
+            if self.semantic_phase == "post_roll":
+                self._append(
+                    at_ms=at_ms,
+                    kind="phase_changed",
+                    payload={"phase": "action", "localized": True},
+                    **common,
+                )
+                self.semantic_phase = "action"
+                self.pending_localized_phase_banner = None
+            elif self.semantic_phase == "action":
+                self.pending_localized_phase_banner = {**segment, "_evidence": evidence}
+            else:
+                # Setup/roll/end banners can share this geometry. The roll
+                # screen is the unambiguous owner of those state transitions.
+                self.pending_localized_phase_banner = None
+            return
+
+        if label == "reroll":
+            self._infer_localized_end_before_roll(segment)
+            if self.semantic_phase in {"setup", "end"}:
+                self.round_number += 1
+                self.semantic_phase = "roll"
+                self.pending_round_reroll = _merge_same_phase(self.pending_round_reroll, segment)
+            elif self.semantic_phase == "roll":
+                self.pending_round_reroll = _merge_same_phase(self.pending_round_reroll, segment)
+            else:
+                # Cards and other action effects can open the same Reroll UI.
+                # They change dice but do not start a new round.
+                self._record_action_reroll(segment)
+            return
+
+        if label == "roll_result":
+            if self._recent_localized_banner_precedes(segment):
+                # A single transition frame can resemble the result screen
+                # before the actual reroll segment. Keep the banner pending so
+                # that validated reroll geometry owns the round boundary.
+                self._observe_segment(segment)
+                return
+            if self.semantic_phase == "post_roll":
+                # The result animation can disappear and reappear before the
+                # action banner. It is still the same round-start dice pool.
+                self._observe_segment(segment)
+                return
+            was_round_roll = self.semantic_phase == "roll"
+            self._flush_round_reroll()
+            evidence, common = self._observe_segment(segment)
+            confidences = details.get("face_confidences", [])
+            self._append(
+                at_ms=at_ms,
+                kind="dice_pool_set",
+                actor=self.observer_id,
+                payload={
+                    "source": "roll_result_screen",
+                    "stage": "after_reroll",
+                    "faces": details.get("faces", []),
+                    "counts": details.get("counts", {}),
+                    "total": len(details.get("faces", [])),
+                    "face_confidences": confidences,
+                    "face_measurements": details.get("face_measurements", []),
+                    "context": "round_start" if was_round_roll else "action_effect",
+                },
+                visibility="private",
+                evidence=[evidence],
+                confidence=min(confidences, default=float(segment["score"])),
+            )
+            if was_round_roll:
+                self.semantic_phase = "post_roll"
+        elif label == "action_phase":
+            self.pending_localized_phase_banner = None
+            self._flush_round_reroll()
+            evidence, common = self._observe_segment(segment)
+            if self.semantic_phase != "action":
+                self._append(
+                    at_ms=at_ms, kind="phase_changed", payload={"phase": "action"}, **common
+                )
+            self.semantic_phase = "action"
+        elif label == "end_phase":
+            self.pending_localized_phase_banner = None
+            self._flush_round_reroll()
+            evidence, common = self._observe_segment(segment)
+            if self.semantic_phase != "end":
+                self._append(
+                    at_ms=int(segment["start_ms"]),
+                    kind="phase_changed",
+                    payload={"phase": "end"},
+                    **common,
+                )
+            self.semantic_phase = "end"
+        else:
+            self._observe_segment(segment)
+
+    @staticmethod
+    def _count_faces(faces: list[str]) -> dict[str, int]:
+        counts: dict[str, int] = {}
+        for face in faces:
+            counts[face] = counts.get(face, 0) + 1
+        return dict(sorted(counts.items()))
+
+    def flush_pending(self) -> None:
+        self._flush_starting_hand()
+        self._flush_round_reroll()
+
+    def end(self, boundary: BoundaryEvent, *, victory: bool = False) -> Path:
+        if self.closed:
+            raise RuntimeError("Match recorder is already closed")
+        self.flush_pending()
+        # A missing counter is not evidence of a single-battle match.
+        # Preserve the unknown total even when the recording ends.
+        self._append(
+            at_ms=boundary.at_ms,
+            kind="battle_ended",
+            payload={
+                "index": self.current_battle_index,
+                "total": self.current_battle_total,
+                "reason": "match_ended",
+            },
+        )
+        self.closed = True
+        payload: dict[str, Any] = {
+            "reason": boundary.reason,
+            "field_absent_since_ms": boundary.observed_since_ms
+            if boundary.reason == "tcg_field_absent"
+            else None,
+        }
+        if victory:
+            payload.update({"winner": self.observer_id, "result": "victory"})
+        self._append(at_ms=boundary.at_ms, kind="match_ended", payload=payload)
+        bundle = self.writer.bundle()
+        verification = verify_bundle(bundle)
+        if not verification["valid"]:
+            raise RuntimeError(
+                "Generated stream log failed verification: " + "; ".join(verification["errors"])
+            )
+        destination = self.output_directory / f"{self.match_id}.gil.json"
+        atomic_write_bytes(
+            destination, (json.dumps(bundle, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
+        )
+        self._journal(
+            "match_saved",
+            boundary.at_ms,
+            {"match_id": self.match_id, "path": destination.name, "seal": bundle["seal"]},
+        )
+        if self.proof_report:
+            self.proof_path = self.output_directory / f"{self.match_id}.proof"
+            source_sha256: str | None = None
+            if self._proof_source_path is not None and self._proof_source_stat is not None:
+                current_stat = self._proof_source_path.stat()
+                if (
+                    current_stat.st_size == self._proof_source_stat.st_size
+                    and current_stat.st_mtime_ns == self._proof_source_stat.st_mtime_ns
+                ):
+                    source_sha256 = file_sha256(self._proof_source_path)
+            build_live_proof_package(
+                destination,
+                self._proof_frames,
+                self.proof_path,
+                source_name=str(self.writer.header.get("source", {}).get("uri", "live-source")),
+                source_sha256=source_sha256,
+                analyzed_frames_sha256=self._analyzed_frames_digest.hexdigest(),
+                analyzed_frame_count=self._analyzed_frame_count,
+                redacted=True,
+            )
+            if self._proof_temporary is not None:
+                temporary_path = Path(self._proof_temporary.name).resolve()
+                self._proof_frames.clear()
+                self._proof_temporary.cleanup()
+                if temporary_path.exists():
+                    shutil.rmtree(temporary_path)
+                if temporary_path.exists():
+                    raise RuntimeError(f"Temporary proof frames were not removed: {temporary_path}")
+        return destination
