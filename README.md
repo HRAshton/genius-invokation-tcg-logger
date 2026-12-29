@@ -155,6 +155,18 @@ gil-logger catalog-check catalog/example.catalog.json
 gil-logger evaluate /path/to/annotations.json /path/to/bundles --sources /path/to/videos
 ```
 
+For interrupted sessions recorded by the current version, recover the complete
+journal records without inventing a match result:
+
+```bash
+gil-logger journal-recover artifacts/session.ndjson --out artifacts/recovery.json
+```
+
+The recovery report distinguishes completed bundles from incomplete, unsealed
+prefixes. A torn final line is discarded and reported; corruption in any
+complete line is an error. Older journals without full headers and observations
+cannot be replayed. Recovery does not recreate proof screenshots.
+
 The proof directory contains `report.html`, `frames/*.jpg`, `match.gil.json`,
 and `manifest.json`. Open `report.html` directly; it has no network or server
 dependency. Keep or transfer the directory as one unit. By default player-name,
