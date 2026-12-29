@@ -53,10 +53,12 @@ class FrameAnalysis:
     action_hand_count: dict[str, Any] | None = None
     elemental_tuning: dict[str, Any] | None = None
     action_banner: dict[str, Any] | None = None
+    spatial: dict[str, Any] | None = None
 
 
 class StreamFrameAnalyzer:
-    def __init__(self, catalog: CardCatalog | None = None):
+    def __init__(self, catalog: CardCatalog | None = None, *, spatial: bool = False):
+        self.spatial = spatial
         self.phase_detector = PhaseTemplateDetector()
         self.battle_detector = BattleCounterDetector()
         self.visual_matcher = CatalogVisualMatcher(catalog) if catalog is not None else None
@@ -224,6 +226,19 @@ class StreamFrameAnalyzer:
                         self.visual_matcher,
                         hand_count=int(action_hand_count["count"]),
                     )
+        banner = observe_action_banner(canonical) if field_view else None
+        spatial = None
+        if self.spatial:
+            from .spatial import frame_elements, source_crop
+            spatial = frame_elements(
+                canonical, phase=phase, details=details, field_dice=field_dice,
+                presentation=card_presentation, roster=character_roster, hand=action_hand,
+                tuning=elemental_tuning, banner=banner,
+                hand_count=action_hand_count,
+                phase_score=phase_score,
+                crop=source_crop(frame, presence.viewport, content_bounds), zoom=self.crop_zoom,
+                source_size=(frame.shape[1], frame.shape[0]),
+            )
         return FrameAnalysis(
             at_ms=at_ms,
             presence=presence_as_dict(presence),
@@ -237,5 +252,6 @@ class StreamFrameAnalyzer:
             action_hand=action_hand,
             action_hand_count=action_hand_count,
             elemental_tuning=elemental_tuning,
-            action_banner=observe_action_banner(canonical) if field_view else None,
+            action_banner=banner,
+            spatial=spatial,
         )

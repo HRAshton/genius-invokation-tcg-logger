@@ -221,6 +221,7 @@ def stream_log(args: argparse.Namespace) -> int:
         inactivity_timeout=args.inactivity_timeout,
         catalog=catalog,
         proof_reports=not args.no_proof_report,
+        spatial_log=args.spatial_log,
         boundary_config=BoundaryConfig(
             enter_score=args.enter_score,
             exit_score=args.exit_score,
@@ -487,6 +488,8 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Do not retain key redacted frames or build HTML proof packages",
     )
+    stream_parser.add_argument("--spatial-log", action="store_true",
+                               help="Write per-frame spatial evidence and ledger links")
     stream_parser.add_argument("--inactivity-timeout", type=float,
                                help="Seconds without a decoded frame; 0 disables (live default: 30)")
     stream_parser.add_argument("--enter-score", type=float, default=0.65)

@@ -247,6 +247,35 @@ undefined required metric fails. Integrity and final-state checks always
 gate acceptance. Without a policy, all annotated expectations must match.
 The command exits nonzero on a failed gate.
 
+## Spatial evidence
+
+Pass `--spatial-log` to `gil-logger stream` to write a separate
+`SESSION.spatial.ndjson` alongside the normal journal. The session summary
+contains its path. Each frame has an `at_ms`/ `frame_id`, original image
+size, source crop, zoom and element records. `source_box` uses original
+frame pixels in half-open `[left, top, right, bottom]` format. Element IDs
+are local to a frame. Observation links use the match ID and observation ID.
+Event links use the match ID, event sequence and the event's evidence IDs.
+Links without an exact timestamp or spatial evidence remain empty or null.
+
+`basis` distinguishes calibrated controls, detector sample regions and
+detected vertical card edges. The latter still use the sampled vertical
+extent. These boxes do not establish that a tap is safe or that an item is
+fully visible. Unknown elements are omitted. The sidecar is local diagnostic
+data and is not covered by the replay seal.
+
+For a live calibrated 772×360 phone field, `observe_field(...,
+include_spatial=True)` returns the same coordinate format for recognized
+dice, roster entries and supports or summons. Its boxes describe calibrated
+slots or sample areas. Other layouts and unrecognized objects remain unknown.
+Navigation controls are available from `encounter_ui.observe` with the
+`controls` section. Input ownership remains with the caller.
+
+On the local 12-second fixture montage, two alternating runs took 4.59–4.99 s
+without spatial logging and 5.13–5.33 s with it. These offline timings are
+illustrative. Measure live latency on the target device before enabling
+per-frame logging during a timed match.
+
 ## Runtime benchmark
 
 Use a local uninterrupted or multi-match recording with an independently
