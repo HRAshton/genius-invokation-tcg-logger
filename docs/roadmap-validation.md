@@ -18,7 +18,9 @@ nested conditional without modifying any gate. The third increment at
 `f915cd5d2cf6840c2da6ddcc670ad3b2d8b050be` passed Offline validation
 (run 52719273592). The fifth increment at
 `6d5d9150229e749ebbf99fb2e4359e2c9d757cdc` passed Offline validation
-(run 52721475283).
+(run 52721475283). The sixth increment at
+`e7f202cd6eaf95738901138d3b0a51542f152272` passed Offline validation
+(run 52722211237).
 
 This branch is an **incomplete Batch 1 candidate for local validation**,
 not a completed roadmap or empirical validation report. It preserves
@@ -34,12 +36,12 @@ estimate, explicit fixture gaps and acceptance criteria.
 | OBS-01, OBS-02 | Existing template, geometry and Catalog recognition; reuse phone widget HP glyphs and enemy recognition. Broader localization/layout coverage unverified. |
 | OBS-03, OBS-04 | Partial: stream samples the calibrated field and links changed state to timestamped ledger observations and optional proof frames. Character HP, energy, active and aura evidence now carries calibrated sample-window envelopes and spatial links matching side, slot, field and value. No continuous coverage during all phases or detail panels yet. |
 | OBS-05–07 | New temporal confirmation, per-field abstention, no duplicate unchanged state, no combat cause attribution. Needs real sequence validation. |
-| UI-01–03 | New text-independent gold/blue hourglass and paired skill-button appearance observations in FrameAnalysis and optional spatial logs. Existing phase templates and digit readers remain unchanged. Third/fourth buttons, other controls, phase matrix and RU coverage require further evidence. |
+| UI-01–03 | Gold/blue hourglass and three-/four-button appearance observations, selection-confirm icon with existing selection context, and text-independent central transition band appearance are exposed in FrameAnalysis/spatial output. Recorded RU fixtures cover dim third/fourth buttons. Active third/fourth examples, switch/end-turn states, exact transition semantics and full RU/EN sequences remain open. |
 | CH-01 | HP integration for both three-slot rows in the supported context; both sides' active/standby energy uses catalog-bound 1–3 pip geometry and the existing video energy reader. Opponent geometry is calibrated on existing saved frames; broader layout coverage remains unverified. |
 | CH-02 | Active slot reconciliation and stable positional mapping, including explicit opponent knockout layouts. A stricter opponent-turn path now requires blue/dim controls, adjacent low-motion samples, and complete readable rows on both sides. Actual settled-opponent sequences and other layouts remain unverified. |
 | CH-03 | Absolute observed HP=0 and positive recovery update existing defeated state; no inferred death on missing data. Full real revival sequence required. |
 | CH-04 | The existing video aura reader now supplies positive slot-bound observations on both sides. Debounced evidence is linked to a no-op unresolved observation event, never to a complete aura-set update. Positive elements are deduplicated per slot observation lifetime, not merely against the last icon. Confirmed defeat resets this evidence cache, without asserting removal. Typed complete-set facts now support temporal confirmation and the existing Replay v4 `auras_set` event, including empty sets and subsequent reappearance. The visual full-strip detector remains open; current readers still emit only positive single icons. |
-| CH-05 | Existing Replay v4 absolute state, active-character and unresolved observation events are used, with evidence. Fifth increment CI passed including lint. Current complete-set contract increment requires full validation. |
+| CH-05 | Existing Replay v4 absolute state, active-character and unresolved observation events are used, with evidence. Sixth increment CI passed including lint. Current UI extension requires full validation. |
 | EQ-01–03, ST-01–03 | Existing enemy shield and equipment-related readers/tests are building blocks; continuous equipment identity, presence, status and counter reconciliation still required. |
 | FLD-01, PNL-01–04 | Existing phone object/field observation and panel classification modules are building blocks; full two-sided Replay integration, identity refinement and counters remain pending. |
 | CMB-01–03, FUS-01–02 | Replay supports combat events, but evidence-backed causal fusion is not implemented by this increment. Absolute HP changes deliberately do not emit damage or healing. |
@@ -54,9 +56,15 @@ FrameAnalysis and optional spatial output, not asserted as clickability.
 No turn or phase event is synthesized from a transient hourglass or
 button appearance. The blue indicator was reviewed on `2-85` and
 `7-after`; the paired buttons on `7-before` and `7-after`.
-The third/fourth button states and other layouts remain unknown.
+Dim third/fourth button geometry is calibrated on `phone-fischl` and
+`phone-rhodeia` Russian fixtures using continuous muted rims and radial
+contrast. The selection-confirm icon is checked in existing selection
+context; no new text dependency is introduced for skill buttons or
+transition bands. Gold/blue/muted central bands are appearance hints,
+not canonical phase labels. They block character updates while visible.
+Active third/fourth examples and switch/end controls still need samples.
 The opponent-turn path is admitted only with the blue indicator and
-both reviewed buttons dim, two adjacent samples with low motion across
+both anchor buttons dim (and every other observed button dim), two adjacent samples with low motion across
 both character rows, no recognized card/tuning/skill-banner animation,
 and complete recognized HP/active rows. The ordinary character fact
 tracker still requires two adjacent facts; unknown frames break
@@ -233,3 +241,10 @@ versus empty, invalid sets, conflicts, JSON arrays, reset/order. The
 repository-wide regression suite, including the new recorder integration
 test, and Ruff/mypy were not run locally because a checkout is blocked by
 DNS and the lint/type executables are unavailable. CI is required.
+
+UI extension validation: inspected original EN/RU PNG fixtures through
+GitHub and measured ring color occupancy/radial luminance and four
+side-window RGB means in decoded pixels. The recorded fixture tests and
+full CI are pending. Local `git ls-remote` still fails to resolve
+`github.com`; Ruff and mypy are unavailable locally. No local suite pass
+is claimed for this increment.
