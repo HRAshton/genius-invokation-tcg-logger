@@ -859,7 +859,7 @@
     },
     {
       "path": "tests/fixtures/encounter/deck-cards20.png",
-      "git_blob_sha1": "109d874bb1258dd34453a15278ac308c7e5be4ac",
+      "git_blob_sha1": "0252b980c1d1ed3fa09c284322243e40c0541f02",
       "scope": "test_fixture",
       "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
       "redistribution": "unreviewed",
@@ -868,7 +868,7 @@
     },
     {
       "path": "tests/fixtures/encounter/deck-invalid20.png",
-      "git_blob_sha1": "bd729b7213a0e03507a2fd5baff0ec3e1b19722c",
+      "git_blob_sha1": "a83d35ca4b240dfbc3c428c51153882173fcc4a5",
       "scope": "test_fixture",
       "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
       "redistribution": "unreviewed",
@@ -877,7 +877,7 @@
     },
     {
       "path": "tests/fixtures/encounter/deck-selector20.png",
-      "git_blob_sha1": "a2ff833ab9a8d4b2f66fda66bd712d211bf4258c",
+      "git_blob_sha1": "350222b9fb269eeab6237fac01b0232f30b9fe7b",
       "scope": "test_fixture",
       "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
       "redistribution": "unreviewed",
@@ -886,7 +886,7 @@
     },
     {
       "path": "tests/fixtures/encounter/deck-team-120.png",
-      "git_blob_sha1": "3576b669a095237702d99d34087ac2746d5f530b",
+      "git_blob_sha1": "86f88773a88db58ffe4ad5beed7262a6152ce2de",
       "scope": "test_fixture",
       "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
       "redistribution": "unreviewed",
@@ -895,7 +895,7 @@
     },
     {
       "path": "tests/fixtures/encounter/duel-challenge-prebattle.png",
-      "git_blob_sha1": "a33e71f3b3e3de76cf06bf7acc9a0f015727d5e7",
+      "git_blob_sha1": "d6fba85e276019cce210a6437337932b6606f54a",
       "scope": "test_fixture",
       "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
       "redistribution": "unreviewed",
@@ -904,7 +904,7 @@
     },
     {
       "path": "tests/fixtures/encounter/duel-initial-roster.png",
-      "git_blob_sha1": "65a93825d89e3a01fb97d2b601d49dc43da67244",
+      "git_blob_sha1": "19dd5602afcb44a1d8b341e34294d73e9ad2835b",
       "scope": "test_fixture",
       "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
       "redistribution": "unreviewed",
@@ -913,7 +913,7 @@
     },
     {
       "path": "tests/fixtures/encounter/encounter-dialogue-options20.png",
-      "git_blob_sha1": "6efa6ab2b0fc4094328b8b67d32202a052a5a3d9",
+      "git_blob_sha1": "d2320d191a16c315ca569e19a50fc7fd9ce89e89",
       "scope": "test_fixture",
       "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
       "redistribution": "unreviewed",
@@ -922,7 +922,7 @@
     },
     {
       "path": "tests/fixtures/encounter/encounter-dialogue20.png",
-      "git_blob_sha1": "744161f109f401d3e1d3de19ef66145a0a266e79",
+      "git_blob_sha1": "04768a1454c3c0ac07e3830797ecf39d97146820",
       "scope": "test_fixture",
       "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
       "redistribution": "unreviewed",
@@ -931,7 +931,7 @@
     },
     {
       "path": "tests/fixtures/encounter/encounter-friendly20.png",
-      "git_blob_sha1": "b751a48efa47ef45191d49e38d63b05acbe94261",
+      "git_blob_sha1": "ab6782abc7e447816892dc91722552cdff37dcd1",
       "scope": "test_fixture",
       "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
       "redistribution": "unreviewed",
@@ -940,7 +940,7 @@
     },
     {
       "path": "tests/fixtures/encounter/encounter-team20.png",
-      "git_blob_sha1": "bed6a161245542d83990b7918fab5d7f66bd2fc4",
+      "git_blob_sha1": "f6111c74475cf37c6f579027c450ca1539e38819",
       "scope": "test_fixture",
       "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
       "redistribution": "unreviewed",
@@ -949,7 +949,7 @@
     },
     {
       "path": "tests/fixtures/encounter/kenki_preview.png",
-      "git_blob_sha1": "b1fb416256d795cec79eedb682c56c27c8e16ef4",
+      "git_blob_sha1": "e179ede20cd860688d1c6988135b3b641794433b",
       "scope": "test_fixture",
       "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
       "redistribution": "unreviewed",
@@ -958,7 +958,7 @@
     },
     {
       "path": "tests/fixtures/encounter/prince_dialogue.png",
-      "git_blob_sha1": "f090a3ef352f5fa42ef79820f35bad95875f176a",
+      "git_blob_sha1": "ee47250fb5c6deb52710a99e61908fe9a78ee2b8",
       "scope": "test_fixture",
       "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
       "redistribution": "unreviewed",
@@ -967,7 +967,7 @@
     },
     {
       "path": "tests/fixtures/encounter/prince_options.png",
-      "git_blob_sha1": "51fc1b42ea8def2fbbd8b9cf0ec9c32a83820260",
+      "git_blob_sha1": "a3b64e232a66da0ce1fa745eba5b891e47fee1ba",
       "scope": "test_fixture",
       "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
       "redistribution": "unreviewed",
@@ -976,7 +976,7 @@
     },
     {
       "path": "tests/fixtures/encounter/roll_white_omni.png",
-      "git_blob_sha1": "cbe0a38c516d3bbe968c517de648bb3b657e3478",
+      "git_blob_sha1": "ad52dfafc71954d87ac9f76801ca886d55d6d684",
       "scope": "test_fixture",
       "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
       "redistribution": "unreviewed",
@@ -985,7 +985,7 @@
     },
     {
       "path": "tests/fixtures/encounter/selection_detail.png",
-      "git_blob_sha1": "4355505265dbb591bdf70719d591efaabab96b5e",
+      "git_blob_sha1": "a586c6b2b3bd492bbfd859ed43c11f2672144137",
       "scope": "test_fixture",
       "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
       "redistribution": "unreviewed",
@@ -994,7 +994,7 @@
     },
     {
       "path": "tests/fixtures/encounter/selection_rhodeia.png",
-      "git_blob_sha1": "bd0b4442101e0ab1f4dab08dd3c5040a1d1f8091",
+      "git_blob_sha1": "d76c544bd5ee6624fd50b07ee311a3e03aec931c",
       "scope": "test_fixture",
       "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
       "redistribution": "unreviewed",
@@ -1003,7 +1003,7 @@
     },
     {
       "path": "tests/fixtures/encounter/surrender_confirm.png",
-      "git_blob_sha1": "7fb608383c7f4de7be87816266762b7db72cc8da",
+      "git_blob_sha1": "1fc4c3c58e6eff315731ca4193c3197008b27a3b",
       "scope": "test_fixture",
       "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
       "redistribution": "unreviewed",
@@ -1012,7 +1012,7 @@
     },
     {
       "path": "tests/fixtures/encounter/surrender_menu.png",
-      "git_blob_sha1": "ffb8dd1b090b007577384dc104f528e4b34c24cd",
+      "git_blob_sha1": "b6d548a7f79a116debb901573610d31c78f35865",
       "scope": "test_fixture",
       "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
       "redistribution": "unreviewed",
@@ -1021,7 +1021,7 @@
     },
     {
       "path": "tests/fixtures/encounter/tavern_kenki.png",
-      "git_blob_sha1": "5cba4352d9f78bf305265cf2081b86635989507e",
+      "git_blob_sha1": "9dba63a69591aaed8099dc0b51c54d7ffe90bd18",
       "scope": "test_fixture",
       "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
       "redistribution": "unreviewed",
@@ -1039,7 +1039,7 @@
     },
     {
       "path": "tests/fixtures/equipment-confirm-reference.png",
-      "git_blob_sha1": "2b44f52f1cb8ac76cc14e07a0a10320d9c33f9b9",
+      "git_blob_sha1": "772ce36498a5464a2094704aa4ec1733607d28ba",
       "scope": "test_fixture",
       "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
       "redistribution": "unreviewed",
@@ -1048,7 +1048,7 @@
     },
     {
       "path": "tests/fixtures/migration/deck-cards20.png",
-      "git_blob_sha1": "109d874bb1258dd34453a15278ac308c7e5be4ac",
+      "git_blob_sha1": "0252b980c1d1ed3fa09c284322243e40c0541f02",
       "scope": "test_fixture",
       "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
       "redistribution": "unreviewed",
@@ -1057,7 +1057,7 @@
     },
     {
       "path": "tests/fixtures/migration/deck-slot-320.png",
-      "git_blob_sha1": "980bb1f105ee9d1396bb014756ca92832e374182",
+      "git_blob_sha1": "7d41b48a39c160dfbc51a79352f36f11c48e3fe1",
       "scope": "test_fixture",
       "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
       "redistribution": "unreviewed",
@@ -1066,7 +1066,7 @@
     },
     {
       "path": "tests/fixtures/migration/encounter-cryo-aura20.png",
-      "git_blob_sha1": "4d4b7811b1c52153f2268b3b12cbec565640f698",
+      "git_blob_sha1": "819b5ec22a416e4675d3c029b66dbc44dd8f2508",
       "scope": "test_fixture",
       "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
       "redistribution": "unreviewed",
@@ -1075,7 +1075,7 @@
     },
     {
       "path": "tests/fixtures/migration/encounter-mona-serious20.png",
-      "git_blob_sha1": "a3aa30b2682a5e00af5f9f6e9357b717028924ad",
+      "git_blob_sha1": "7ee1e38f15b994a947b592a280ad17bee22acd5a",
       "scope": "test_fixture",
       "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
       "redistribution": "unreviewed",
@@ -1084,7 +1084,7 @@
     },
     {
       "path": "tests/fixtures/migration/hand-expanded20.png",
-      "git_blob_sha1": "940ab9e9111a0156edee5cf27019cbdcf594a5c2",
+      "git_blob_sha1": "457de91fc147b5a00e161e548c1090b4e5a54f6f",
       "scope": "test_fixture",
       "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
       "redistribution": "unreviewed",
@@ -1093,7 +1093,7 @@
     },
     {
       "path": "tests/fixtures/migration/hand-opening20.png",
-      "git_blob_sha1": "7560837467dfd7948fdd098acfd5f9d21ad3e4e0",
+      "git_blob_sha1": "edb484ce392a6a35413abebc9c338f9ee0a8211c",
       "scope": "test_fixture",
       "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
       "redistribution": "unreviewed",
@@ -1102,7 +1102,7 @@
     },
     {
       "path": "tests/fixtures/migration/hand-seven20.png",
-      "git_blob_sha1": "ea605dade4e27c7ae07d04d675d686187f9bcbb2",
+      "git_blob_sha1": "d5bbc7fcd26b9c642e62b79feea6da85648e1b4b",
       "scope": "test_fixture",
       "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
       "redistribution": "unreviewed",
@@ -1120,7 +1120,7 @@
     },
     {
       "path": "tests/fixtures/migration/opponent-preview20.png",
-      "git_blob_sha1": "a4b874e05e6789f3567121126831c29b4ac86a4a",
+      "git_blob_sha1": "1efdcb3f826b580afda661feed8c26c995ba7b20",
       "scope": "test_fixture",
       "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
       "redistribution": "unreviewed",
@@ -1129,7 +1129,7 @@
     },
     {
       "path": "tests/fixtures/migration/prebattle20.png",
-      "git_blob_sha1": "2c69c60ccd4611760d5d77b812042fd243cee0cc",
+      "git_blob_sha1": "639bf8f26876bcb7c7dc49c515efd5fac1a3ae90",
       "scope": "test_fixture",
       "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
       "redistribution": "unreviewed",
@@ -1138,7 +1138,7 @@
     },
     {
       "path": "tests/fixtures/migration/selection-new20.png",
-      "git_blob_sha1": "67cb62d8f50bb29bbf8727acaf2077afe9a43ad3",
+      "git_blob_sha1": "9ade463ce1ca92374260294c6d6e469b08a40941",
       "scope": "test_fixture",
       "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
       "redistribution": "unreviewed",
@@ -1147,7 +1147,7 @@
     },
     {
       "path": "tests/fixtures/migration/selection-opening-field.png",
-      "git_blob_sha1": "1a0ad1fe5811f82f9432bde7c6e550c11c9528e4",
+      "git_blob_sha1": "8abe01aba1cdf0ed35d357da474f85a0e7a47f16",
       "scope": "test_fixture",
       "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
       "redistribution": "unreviewed",
@@ -1165,7 +1165,7 @@
     },
     {
       "path": "tests/fixtures/opening-glow-hand.png",
-      "git_blob_sha1": "d1540f8cefdc195808a6cbbb45dfe0427f87b45f",
+      "git_blob_sha1": "25275f7d1eb0947ef0575667ed0037f83996b8db",
       "scope": "test_fixture",
       "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
       "redistribution": "unreviewed",
@@ -1174,7 +1174,7 @@
     },
     {
       "path": "tests/fixtures/opening-glow-preview-a.png",
-      "git_blob_sha1": "4943c1c87d373718d64a832cab9ccd0bbcfbf948",
+      "git_blob_sha1": "a62d55087558d789ffa0ddfdd978b9116100aa7d",
       "scope": "test_fixture",
       "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
       "redistribution": "unreviewed",
@@ -1183,7 +1183,7 @@
     },
     {
       "path": "tests/fixtures/opening-glow-preview-b.png",
-      "git_blob_sha1": "e17dfbfa322fb7f53d1448b7368970924050694f",
+      "git_blob_sha1": "b32ac335c1f60ebdad0356773d968c6e13723f92",
       "scope": "test_fixture",
       "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
       "redistribution": "unreviewed",
@@ -1192,7 +1192,7 @@
     },
     {
       "path": "tests/fixtures/own-knockout.png",
-      "git_blob_sha1": "25718b2ef0bdf091d46026d5b17ed84b4e85eb79",
+      "git_blob_sha1": "07b2b5e06b85fa3d1fcd8922c69ed897592bb473",
       "scope": "test_fixture",
       "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
       "redistribution": "unreviewed",
@@ -1228,7 +1228,7 @@
     },
     {
       "path": "tests/fixtures/phone-enemy-four.png",
-      "git_blob_sha1": "9fe9df6a3aa46c2d21b97809e17e2002d5ea22b8",
+      "git_blob_sha1": "15eaf2725130b205c7e467ef1b8c084e168d98ed",
       "scope": "test_fixture",
       "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
       "redistribution": "unreviewed",
@@ -1237,7 +1237,7 @@
     },
     {
       "path": "tests/fixtures/phone-enemy-kenki-13.png",
-      "git_blob_sha1": "65cda456dc0ffb4a8877fa0d2219bea80f17ee89",
+      "git_blob_sha1": "365ac1cd0882b420a1e109580f35bfdc19813628",
       "scope": "test_fixture",
       "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
       "redistribution": "unreviewed",
@@ -1246,7 +1246,7 @@
     },
     {
       "path": "tests/fixtures/phone-enemy-kenki-14.png",
-      "git_blob_sha1": "f8a3701d47097aac50039176b6e41d87916f2cc7",
+      "git_blob_sha1": "9d62595adf4d32d546e1e1af2eed41b05826aef1",
       "scope": "test_fixture",
       "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
       "redistribution": "unreviewed",
@@ -1255,7 +1255,7 @@
     },
     {
       "path": "tests/fixtures/phone-enemy-kenki-16.png",
-      "git_blob_sha1": "3f073f973fe7e8440e26543e091e3d010b132312",
+      "git_blob_sha1": "c20883c3d236a1c062188c3edd176b01bf94ebaa",
       "scope": "test_fixture",
       "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
       "redistribution": "unreviewed",
@@ -1264,7 +1264,7 @@
     },
     {
       "path": "tests/fixtures/phone-enemy-kenki-17.png",
-      "git_blob_sha1": "5fb62fe7bd2b7e22620ae048d4166bb13a85a9a1",
+      "git_blob_sha1": "13cea9f4eaf329feccea166396532df892e7e297",
       "scope": "test_fixture",
       "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
       "redistribution": "unreviewed",
@@ -1273,7 +1273,7 @@
     },
     {
       "path": "tests/fixtures/phone-enemy-kenki-19.png",
-      "git_blob_sha1": "4be35b6b5a4e132f20748e97109b511adfa70d4f",
+      "git_blob_sha1": "54ecdeabe4898f202c8e78c065a215be72b295b1",
       "scope": "test_fixture",
       "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
       "redistribution": "unreviewed",
@@ -1282,7 +1282,7 @@
     },
     {
       "path": "tests/fixtures/phone-enemy-kenki.png",
-      "git_blob_sha1": "a04f770dd455d7f266643af46483b8fc2734c2b9",
+      "git_blob_sha1": "b5956b440332b6872e133d37c0b94f121d7caf3a",
       "scope": "test_fixture",
       "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
       "redistribution": "unreviewed",
@@ -1354,7 +1354,7 @@
     },
     {
       "path": "tests/fixtures/phone-enemy-two.png",
-      "git_blob_sha1": "d3ee8510d56e73883b90a59ba8fecc588f9c07c1",
+      "git_blob_sha1": "78a3cb95b81ef0f686dd4fff47d583dc93045777",
       "scope": "test_fixture",
       "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
       "redistribution": "unreviewed",
@@ -1381,7 +1381,7 @@
     },
     {
       "path": "tests/fixtures/phone-preview-panel.png",
-      "git_blob_sha1": "0e5cb9375cdd440785c277fc69e16842e42fd296",
+      "git_blob_sha1": "cbc11d5d9b833bf91f9b7a96bb720db635051717",
       "scope": "test_fixture",
       "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
       "redistribution": "unreviewed",
@@ -1390,7 +1390,7 @@
     },
     {
       "path": "tests/fixtures/phone-preview-timaeus.png",
-      "git_blob_sha1": "4e78d156abd06fa73c531154fa19a5285fc9ba0b",
+      "git_blob_sha1": "6bf35c5b0bdfc4a5b4a18b001cf74cfebdbd9dc3",
       "scope": "test_fixture",
       "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
       "redistribution": "unreviewed",
@@ -1399,7 +1399,7 @@
     },
     {
       "path": "tests/fixtures/phone-preview-two-unknown.png",
-      "git_blob_sha1": "9171c83e4d3bbcfd6be964f6eef670788fe2bc9b",
+      "git_blob_sha1": "96408ad178368dc865d20ba1687485f1962a06ab",
       "scope": "test_fixture",
       "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
       "redistribution": "unreviewed",
@@ -1408,7 +1408,7 @@
     },
     {
       "path": "tests/fixtures/phone-preview.png",
-      "git_blob_sha1": "644f1c4b2d9a957ebecd3ddcc70fb2d881d10163",
+      "git_blob_sha1": "01aaaa3f03a11aff525ac4b48d281b52f0dd48a1",
       "scope": "test_fixture",
       "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
       "redistribution": "unreviewed",
@@ -1417,7 +1417,7 @@
     },
     {
       "path": "tests/fixtures/phone-rhodeia.png",
-      "git_blob_sha1": "3d435b4a5c1b4163523c76650e3d0b002378baec",
+      "git_blob_sha1": "21a46ed03b7c238e3e1b53e87d1c4fcad59edce5",
       "scope": "test_fixture",
       "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
       "redistribution": "unreviewed",
