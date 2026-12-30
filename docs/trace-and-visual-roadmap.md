@@ -122,3 +122,16 @@ tracker decisions and health context references are also traced.
 `tools/evaluate_aura_stress.py` exercises synthetic lighting, clipping and
 negative examples. Its self-reference results do not establish independent
 real-match accuracy.
+
+### Independent numeric evaluation
+
+Use `python tools/evaluate_number_masks.py manifest.json --min-score 0.8 --min-margin 0.05`
+with `PYTHONPATH=src`. Thresholds are examples and require calibration.
+The manifest uses schema `gil.number-masks.v1`, with `templates` containing
+`digit`, `episode` and `file`, and `samples` containing `expected`,
+`episode` and `file`. Files are binary PNG foreground masks relative to
+the manifest. Use null for negative examples. Training and evaluation episodes
+must be disjoint. The report includes per-episode outcomes, false positives,
+unknowns, latency and input hashes. Use genuinely separate recordings for
+evaluation. The available review video is a fixture slideshow and cannot
+establish independent game accuracy.
