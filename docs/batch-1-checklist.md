@@ -1,5 +1,8 @@
 # Batch 1 implementation checklist
 
+See [the branch review](roadmap-review.md) for current local verification,
+the confirmed-row fix, and the remaining visual acceptance requirements.
+
 This is an engineering estimate, not accuracy or completion of acceptance.
 The original seven detector groups use four equally weighted items each;
 CH-05 (Replay integration) and quality gates are tracked separately.
