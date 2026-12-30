@@ -14,11 +14,16 @@ passed all six test jobs, distribution and mypy, but Ruff failed with
 SIM102 in the recorder (run 52638156047). This increment fixes the
 nested conditional without modifying any gate. The third increment at
 `c517915c38eb728af65de9c7f5abd97b57016bb4` passed Offline validation
-(run 52639578427).
+(run 52639578427). The fourth increment at
+`f915cd5d2cf6840c2da6ddcc670ad3b2d8b050be` passed Offline validation
+(run 52719273592).
 
 This branch is an **incomplete Batch 1 candidate for local validation**,
 not a completed roadmap or empirical validation report. It preserves
 Replay v4 and the existing CI configuration. It performs no game input.
+
+See [Batch 1 checklist](batch-1-checklist.md) for the implementation
+estimate, explicit fixture gaps and acceptance criteria.
 
 ## Requirement inventory
 
@@ -29,10 +34,10 @@ Replay v4 and the existing CI configuration. It performs no game input.
 | OBS-05–07 | New temporal confirmation, per-field abstention, no duplicate unchanged state, no combat cause attribution. Needs real sequence validation. |
 | UI-01–03 | New text-independent gold/blue hourglass and paired skill-button appearance observations in FrameAnalysis and optional spatial logs. Existing phase templates and digit readers remain unchanged. Third/fourth buttons, other controls, phase matrix and RU coverage require further evidence. |
 | CH-01 | HP integration for both three-slot rows in the supported context; both sides' active/standby energy uses catalog-bound 1–3 pip geometry and the existing video energy reader. Opponent geometry is calibrated on existing saved frames; broader layout coverage remains unverified. |
-| CH-02 | Active slot reconciliation and stable positional mapping, including explicit opponent knockout layouts. Other layouts and opponent turns not yet covered. |
+| CH-02 | Active slot reconciliation and stable positional mapping, including explicit opponent knockout layouts. A stricter opponent-turn path now requires blue/dim controls, adjacent low-motion samples, and complete readable rows on both sides. Actual settled-opponent sequences and other layouts remain unverified. |
 | CH-03 | Absolute observed HP=0 and positive recovery update existing defeated state; no inferred death on missing data. Full real revival sequence required. |
-| CH-04 | The existing video aura reader now supplies positive slot-bound observations on both sides. Debounced evidence is linked to a no-op unresolved observation event, never to a complete aura-set update. Multi-icon completeness and confirmed removal remain open. |
-| CH-05 | Existing Replay v4 absolute state, active-character and unresolved observation events are used, with evidence. Third increment CI passed including lint. Current UI increment requires full validation. |
+| CH-04 | The existing video aura reader now supplies positive slot-bound observations on both sides. Debounced evidence is linked to a no-op unresolved observation event, never to a complete aura-set update. Positive elements are deduplicated per slot observation lifetime, not merely against the last icon. Confirmed defeat resets this evidence cache, without asserting removal. Multi-icon completeness and confirmed removal remain open. |
+| CH-05 | Existing Replay v4 absolute state, active-character and unresolved observation events are used, with evidence. Fourth increment CI passed including lint. Current opponent-turn increment requires full validation. |
 | EQ-01–03, ST-01–03 | Existing enemy shield and equipment-related readers/tests are building blocks; continuous equipment identity, presence, status and counter reconciliation still required. |
 | FLD-01, PNL-01–04 | Existing phone object/field observation and panel classification modules are building blocks; full two-sided Replay integration, identity refinement and counters remain pending. |
 | CMB-01–03, FUS-01–02 | Replay supports combat events, but evidence-backed causal fusion is not implemented by this increment. Absolute HP changes deliberately do not emit damage or healing. |
@@ -47,16 +52,23 @@ FrameAnalysis and optional spatial output, not asserted as clickability.
 No turn or phase event is synthesized from a transient hourglass or
 button appearance. The blue indicator was reviewed on `2-85` and
 `7-after`; the paired buttons on `7-before` and `7-after`.
-The third/fourth button states and other layouts remain unknown. The
-opponent-turn character update gate is intentionally unchanged: existing
-blue-hourglass examples contain transitions or card animations. Need
-settled opponent-turn sequences without overlays to validate the gate.
+The third/fourth button states and other layouts remain unknown.
+The opponent-turn path is admitted only with the blue indicator and
+both reviewed buttons dim, two adjacent samples with low motion across
+both character rows, no recognized card/tuning/skill-banner animation,
+and complete recognized HP/active rows. The ordinary character fact
+tracker still requires two adjacent facts; unknown frames break
+confirmation. The stability thresholds are conservative engineering
+defaults, not measured quality gates. Tests use a synthetic composite
+of recorded `7-before` and `7-after`, and recorded transition negatives.
+A real stable blue-hourglass sequence is still required.
 
 
 The new adapter uses the existing reference phone layout (772x360) after
 the standard stream normalization, only when the non-tall, non-zoomed
-field has positive local turn and settled-action indicators. Card and
-character detail panels and forced selection are excluded. A local
+field has positive local turn and settled-action indicators, or the
+stricter opponent stability gate above. Card and character detail panels
+and forced selection are excluded. A local
 three-slot row needs all three HP/knockout readings and one raised
 living card; an ambiguous row abstains. Opponent two- or four-card
 layouts are not mapped to the three-slot roster. A shorter living
@@ -116,6 +128,7 @@ export GIL_CATALOG_OFFLINE=1
 export GIL_CATALOG_NPM_CHECK=0
 python -B -m unittest discover -s tests -p 'test_character*.py' -v
 python -B -m unittest discover -s tests -p test_action_ui.py -v
+python -B -m unittest discover -s tests -p test_opponent_field_stability.py -v
 python -B -m unittest discover -s tests -p test_replay_v4.py -v
 python -B -m unittest discover -s tests -v
 python -m ruff check src tests tools
@@ -185,3 +198,9 @@ repository or fixture run. Ruff and mypy are not installed locally.
 The new regression tests, full suite, quality and distribution checks
 and empirical recordings require a real checkout or CI. Do not merge
 until required gates pass.
+
+
+This increment: four isolated synthetic tests of the copied stability
+class passed locally (motion, gap/duplicate timestamp, blocked/missing
+UI, conflicting/incomplete controls). The repository regression suite
+and lint/type gates were not executable in the local environment.
