@@ -8,10 +8,12 @@ totaled 18/28. The new opponent-turn path adds one partial item, not a
 verified completion.
 
 **Current estimate:** 18 implemented in the supported layout / 28 (64%);
-28/28 have some implementation work, but only 24/28 (86%) are
-implementation-ready under the user's revised workflow: 18 in the
-original supported scope and six prepared packages (UI-01c/d, UI-02d,
-UI-03d, CH-02d, CH-03c). Four items remain partial. Visual acceptance
+28/28 have some implementation work; 25/28 (89%) have a prepared
+implementation package under the user's revised workflow: 18 in the
+original supported scope and seven prepared packages (UI-01c/d, UI-02d,
+UI-03d, CH-02d, CH-03c/d). Three aura items remain partial. The PvE
+package provides provisional visual track IDs, not canonical character
+identity across gaps. Visual acceptance
 remains separate. No synthetic fixture counts as a real recording.
 Partial does not mean the visual requirement is fulfilled. Implementation
 work proceeds sequentially without waiting for local recordings or CI;
@@ -43,7 +45,7 @@ does not establish full-match accuracy.
 | CH-03a | Observed defeat | Implemented |
 | CH-03b | Preserve known values across unknown frames | Implemented |
 | CH-03c | Real revival sequence | Implementation prepared: confirmed stable-slot zero-to-positive HP transition with explicit evidence; synthetic both-side regressions; real sequence deferred |
-| CH-03d | Other PvE slot configurations | Partial: 1/2/4-card unbound HP/target observations; persistent identity mapping missing |
+| CH-03d | Other PvE slot configurations | Implementation package prepared: variable 1/2/3/4 rows and adjacent unique portrait track IDs in Replay evidence; real calibration and canonical identity across gaps deferred |
 | CH-04a | Positive elemental icon evidence | Implemented |
 | CH-04b | Multiple simultaneous auras / complete sets | Partial: typed full-set reconciliation; visual detector missing |
 | CH-04c | Confirmed aura removal | Partial: confirmed empty/subset state supported; visual absence evidence missing |
@@ -135,14 +137,29 @@ animations or every frame. The empirical acceptance is deferred.
   gaps, duplicate suppression and unchanged active-slot authority.
 - [ ] Current CI and real defeat/revival footage for both sides.
 
-Next implementation item: CH-03d.
+## CH-03d: implementation package prepared
+
+- [x] Preserve visible HP and target on supported variable rows, including
+  three-card rows after a variable layout has been seen.
+- [x] Sample aligned portrait artwork and associate mutually unique
+  adjacent matches with conservative distance and margin thresholds.
+- [x] Keep track IDs through changes in count and position when the
+  visible match is unique; abstain on duplicates and missing portraits.
+- [x] Keep visual tracks in evidence, not fixed character IDs; prevent
+  fixed-slot events after entering variable-layout mode until battle reset.
+- [x] Add synthetic reorder, gap, duplicate and Replay regression tests.
+- [ ] Execute tests and calibrate thresholds with annotated real PvE
+  sequences. Identical monsters and identity across visibility gaps
+  remain unresolved; no canonical roster assignment is claimed.
+
+Next implementation item: CH-04b.
 
 ## Acceptance gates
 
 - [x] CH-05: existing Replay v4 path for confirmed HP, energy, active
   slots and positive aura evidence; no schema changes.
 - [x] Passive visual observation only.
-- [x] Previous HEAD 83710b2 passed Offline validation (run 52727824383).
+- [x] Previous HEAD 24c896f passed Offline validation (run 52729421785).
 - [ ] Current HEAD CI and full repository regression checks.
 - [ ] Annotated full EN/RU matches, including stable opponent turns.
 - [ ] Multiple aura icons, confirmed removal/reapplication, real revival,
