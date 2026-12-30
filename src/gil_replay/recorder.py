@@ -6,6 +6,7 @@ import json
 import os
 import tempfile
 from collections import Counter
+from dataclasses import asdict, replace
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit, urlunsplit
@@ -15,8 +16,13 @@ import numpy as np
 from .atomic_files import atomic_write_bytes
 from .boundaries import BoundaryEvent
 from .catalog import CardCatalog
+from .character_items import CharacterItemTracker
 from .character_tracking import CharacterFact, CharacterStateTracker, Side
 from .character_vision import character_fact_region
+from .combat_cues import CombatCueEpisodes
+from .combat_fusion import CombatEvidence, EvidenceFusion, describe_health_change
+from .detail_panels import PanelTracker
+from .field_tracking import FieldTracker
 from .hand_identity import (
     aggregate_action_hand_observations,
     reconcile_action_hand,
@@ -24,6 +30,7 @@ from .hand_identity import (
 )
 from .ledger import LedgerWriter, verify_bundle
 from .media import save_array_frame
+from .observation_pipeline import ExtendedFrame
 from .opponent_row import OPPONENT_ROW_REGION, OpponentRow, OpponentRowTracker, PortraitTrackBinder
 from .proof import build_live_proof_package, file_sha256
 from .trackers import BattleCounterTracker, FieldDiceTracker, HandSampleTracker, dice_delta
@@ -153,6 +160,12 @@ class MatchRecorder:
         self.current_battle_round_starts = 0
         self._battle_counter = BattleCounterTracker()
         self._character_state = CharacterStateTracker(max_gap_ms=max(750, round(2000 / fps)))
+        gap = max(750, round(2000 / fps))
+        self._items = CharacterItemTracker(gap)
+        self._field = FieldTracker(gap)
+        self._panels = PanelTracker(gap)
+        self._combat_context = EvidenceFusion()
+        self._combat_cues = CombatCueEpisodes(max_gap_ms=gap, release_ms=max(750, 2 * gap))
         self._opponent_row = OpponentRowTracker(max_gap_ms=max(750, round(2000 / fps)))
         self._portrait_tracks = PortraitTrackBinder(max_gap_ms=max(750, round(2000 / fps)))
         self.variable_opponent_layout = False
@@ -524,6 +537,101 @@ class MatchRecorder:
             capacities.append(capacity if type(capacity) is int and 1 <= capacity <= 3 else None)
         return tuple(capacities)
 
+    def _extended_evidence(
+        self, at_ms: int, kind: str, value: dict[str, Any], frame: np.ndarray | None,
+    ) -> str:
+        if at_ms not in self._proof_frames:
+            self.record_proof_frame(at_ms, frame)
+        evidence = self.writer.observe(at_ms=at_ms, kind=kind, value=value, confidence=0.8,
+                                       detector=f"{kind}-two-sample-v1")
+        self._journal("observation", at_ms, {"match_id": self.match_id, "kind": kind,
+                                             "evidence": evidence})
+        return evidence
+
+    def record_extended(
+        self, at_ms: int, observation: ExtendedFrame, frame: np.ndarray | None = None,
+        *, exclude_opponent_characters: bool = False,
+    ) -> None:
+        if self.closed:
+            return
+        items = observation.items
+        if exclude_opponent_characters or self.variable_opponent_layout:
+            items = tuple(item for item in items if item.side == "player")
+        for change in self._items.push(at_ms, items):
+            item = change.after
+            actor = self.observer_id if item.side == "player" else self.opponent_id
+            if item.slot is None:
+                continue
+            character_id = f"{actor}.character_{item.slot + 1}"
+            if character_id not in self.writer.state["players"][actor]["characters"]:
+                continue
+            evidence = self._extended_evidence(at_ms, "character_item", asdict(item), frame)
+            self._append(at_ms=at_ms, kind="character_status_set", actor=actor,
+                         payload=change.replay_payload(actor, character_id),
+                         confidence=0.8, evidence=[evidence])
+            if item.present and (item.shield is not None or item.uses is not None):
+                self._combat_context.remember(CombatEvidence(
+                    evidence, at_ms, "shield" if item.shield is not None else "charges",
+                    (actor, character_id),
+                ))
+        for update in self._field.push(at_ms, observation.field):
+            field_item = update.after
+            actor = self.observer_id if field_item.key.side == "player" else self.opponent_id
+            event_kind = {"support": "support_set", "summon": "summon_set",
+                          "combat_status": "combat_status_set"}[field_item.key.kind]
+            evidence = self._extended_evidence(at_ms, "field_object", asdict(update), frame)
+            payload: dict[str, Any] = {"player_id": actor,
+                                       "id": f"field:{field_item.key.kind}:{field_item.key.slot}"}
+            if field_item.present is False:
+                payload["removed"] = True
+            else:
+                payload["value"] = {"card_id": field_item.card_id, "uses": field_item.uses,
+                                    "visual_key": field_item.visual_key, "slot": field_item.key.slot}
+            self._append(at_ms=at_ms, kind=event_kind, actor=actor, payload=payload,
+                         confidence=0.8, evidence=[evidence])
+        panel_observation = observation.panel
+        if (panel_observation and panel_observation.target
+                and panel_observation.target.kind == "character"
+                and panel_observation.target.side == "opponent"
+                and (exclude_opponent_characters or self.variable_opponent_layout)):
+            panel_observation = replace(panel_observation, target=None)
+        panel = self._panels.push(at_ms, panel_observation)
+        if panel is not None:
+            evidence = self._extended_evidence(at_ms, "detail_panel", asdict(panel), frame)
+            if panel.target and panel.target.kind == "character" and 0 <= panel.target.slot < 3:
+                actor = self.observer_id if panel.target.side == "player" else self.opponent_id
+                self._combat_context.remember(CombatEvidence(
+                    evidence, at_ms, "panel", (actor, f"{actor}.character_{panel.target.slot + 1}"),
+                ))
+        cues = observation.cues
+        if exclude_opponent_characters or self.variable_opponent_layout:
+            cues = tuple(replace(cue,
+                                 target=None if cue.target and cue.target[0] == "opponent" else cue.target,
+                                 source=None if cue.source and cue.source[0] == "opponent" else cue.source)
+                         for cue in cues)
+        for episode in self._combat_cues.push(at_ms, cues):
+            cue = episode.observation
+            def binding(value: tuple[Side, int] | None) -> dict[str, str] | None:
+                if value is None:
+                    return None
+                actor = self.observer_id if value[0] == "player" else self.opponent_id
+                return {"player_id": actor, "character_id": f"{actor}.character_{value[1] + 1}"}
+
+            target, source = binding(cue.target), binding(cue.source)
+            value = {"cue_id": cue.id, "kind": cue.kind, "value": cue.value,
+                     "box": list(cue.box), "since_ms": episode.since_ms,
+                     "target": target, "source": source, "cause": None}
+            evidence = self._extended_evidence(at_ms, "combat_cue", value, frame)
+            # Cue numbers and HP transitions are independent observations.
+            # Applying a damage/healing delta here would count it twice.
+            self._append(at_ms=at_ms, kind="observation_unresolved", confidence=cue.confidence,
+                         payload={"category": "combat_cue", "reason": "visual_indicator_only",
+                                  **value}, evidence=[evidence])
+            if target:
+                self._combat_context.remember(CombatEvidence(
+                    evidence, at_ms, cue.kind, (target["player_id"], target["character_id"]),
+                ))
+
     def record_character_state(
         self, at_ms: int, facts: tuple[CharacterFact, ...], frame: np.ndarray | None = None
     ) -> None:
@@ -596,6 +704,13 @@ class MatchRecorder:
                 payload = {
                     "player_id": actor, "character_id": character_id, fact.field: fact.value,
                 }
+                if fact.field == "hp":
+                    health_change = describe_health_change(character["hp"], fact.value)
+                    if health_change is not None:
+                        payload["health_observation"] = health_change
+                        context = self._combat_context.context_for(at_ms, (actor, character_id))
+                        if context:
+                            payload["context_observations"] = [e.observation_id for e in context]
                 if recovery:
                     payload.update(previous_hp=0, transition="observed_revival")
             if not proof_saved:
@@ -1444,6 +1559,12 @@ class MatchRecorder:
             **common,
         )
         self._character_state.reset_side("opponent")
+        self._items.reset_side("opponent")
+        self._field.break_continuity()
+        self._panels = PanelTracker(self._panels.max_gap_ms)
+        self._combat_context.reset()
+        gap = self._panels.max_gap_ms
+        self._combat_cues = CombatCueEpisodes(max_gap_ms=gap, release_ms=max(750, 2 * gap))
         self._opponent_row.reset()
         self._portrait_tracks.reset()
         self.variable_opponent_layout = False

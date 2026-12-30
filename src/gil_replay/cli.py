@@ -206,6 +206,20 @@ def verify_proof(args: argparse.Namespace) -> int:
 
 
 def stream_log(args: argparse.Namespace) -> int:
+    from .aura_profile import load_aura_profile
+    from .character_item_profile import load_item_profile
+    from .combat_cue_profile import load_combat_cue_profile
+    from .observation_profile import load_observation_profile
+
+    try:
+        items = load_item_profile(args.item_profile) if args.item_profile else ()
+        observation = (load_observation_profile(args.observation_profile)
+                       if args.observation_profile else None)
+        auras = load_aura_profile(args.aura_profile) if args.aura_profile else None
+        cues = load_combat_cue_profile(args.combat_profile) if args.combat_profile else ()
+    except (OSError, ValueError) as error:
+        print(f"Invalid observation profile: {error}", file=sys.stderr)
+        return 2
     catalog = None
     if args.catalog:
         catalog = CardCatalog.load(Path(args.catalog).resolve())
@@ -222,6 +236,10 @@ def stream_log(args: argparse.Namespace) -> int:
         catalog=catalog,
         proof_reports=not args.no_proof_report,
         spatial_log=args.spatial_log,
+        item_zones=items,
+        observation_profile=observation,
+        aura_profiles=auras,
+        combat_cues=cues,
         boundary_config=BoundaryConfig(
             enter_score=args.enter_score,
             exit_score=args.exit_score,
@@ -490,6 +508,14 @@ def build_parser() -> argparse.ArgumentParser:
     )
     stream_parser.add_argument("--spatial-log", action="store_true",
                                help="Write per-frame spatial evidence and ledger links")
+    stream_parser.add_argument("--item-profile", type=Path,
+                               help="Local calibrated character equipment/status profile")
+    stream_parser.add_argument("--observation-profile", type=Path,
+                               help="Local calibrated field and detail-panel profile")
+    stream_parser.add_argument("--aura-profile", type=Path,
+                               help="Local calibrated complete aura-strip profile")
+    stream_parser.add_argument("--combat-profile", type=Path,
+                               help="Local calibrated combat indicator profile")
     stream_parser.add_argument("--inactivity-timeout", type=float,
                                help="Seconds without a decoded frame; 0 disables (live default: 30)")
     stream_parser.add_argument("--enter-score", type=float, default=0.65)

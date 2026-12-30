@@ -22,6 +22,10 @@ from .boundaries import MatchBoundaryDetector as MatchBoundaryDetector
 from .capture import _windows_desktop_capture_source as _windows_desktop_capture_source
 from .capture import iter_stream_frames as iter_stream_frames
 from .catalog import CardCatalog
+from .character_item_vision import ItemZone
+from .combat_cues import CombatCueSpec
+from .observation_pipeline import AuraProfiles
+from .observation_profile import ObservationProfile
 from .recorder import MatchRecorder as MatchRecorder
 from .recorder import _safe_source_label as _safe_source_label
 from .segmentation import CardPresentationSegmenter as CardPresentationSegmenter
@@ -92,6 +96,10 @@ def run_stream_logger(
     proof_reports: bool = True,
     match_id: str | None = None,
     spatial_log: bool = False,
+    item_zones: tuple[ItemZone, ...] = (),
+    observation_profile: ObservationProfile | None = None,
+    aura_profiles: AuraProfiles | None = None,
+    combat_cues: tuple[CombatCueSpec, ...] = (),
 ) -> dict[str, Any]:
     started_at = time.perf_counter()
     if match_id is not None and not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,119}", match_id):
@@ -105,7 +113,9 @@ def run_stream_logger(
     from .spatial import SpatialLog
     geometry_path = output_directory / f"{session_id}.spatial.ndjson" if spatial_log else None
     geometry = SpatialLog(geometry_path) if geometry_path is not None else None
-    analyzer = StreamFrameAnalyzer(catalog, spatial=spatial_log)
+    analyzer = StreamFrameAnalyzer(catalog, spatial=spatial_log, item_zones=item_zones,
+                                   observation_profile=observation_profile,
+                                   aura_profiles=aura_profiles, combat_cues=combat_cues)
     boundary_detector = MatchBoundaryDetector(boundary_config)
     segmenter = PhaseSegmenter()
     card_segmenter = CardPresentationSegmenter()
@@ -236,6 +246,8 @@ def run_stream_logger(
                 if battle_advanced or recorder.variable_opponent_layout or row is not None:
                     facts = tuple(fact for fact in facts if fact.side == "player")
                 recorder.record_character_state(at_ms, facts, frame)
+                recorder.record_extended(at_ms, analysis.extended, frame,
+                                         exclude_opponent_characters=battle_advanced)
             if recorder is not None and analysis.character_roster is not None:
                 roster = analysis.character_roster
                 if (

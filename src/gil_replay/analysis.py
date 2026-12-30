@@ -19,8 +19,12 @@ from .action_ui import (
 )
 from .battle import BattleCounterDetector
 from .catalog import CardCatalog
+from .character_item_vision import ItemZone
 from .character_tracking import CharacterFact
 from .character_vision import UNKNOWN_CAPACITIES, observe_character_frame
+from .combat_cues import CombatCueSpec
+from .observation_pipeline import AuraProfiles, ExtendedFrame, observe_extended
+from .observation_profile import ObservationProfile
 from .opponent_row import OpponentRow
 from .presence import (
     active_content_bounds,
@@ -72,11 +76,20 @@ class FrameAnalysis:
     transition_band: TransitionBand | None = None
     transition_hint: TransitionHint | None = None
     opponent_row: OpponentRow | None = None
+    extended: ExtendedFrame = ExtendedFrame()
 
 
 class StreamFrameAnalyzer:
-    def __init__(self, catalog: CardCatalog | None = None, *, spatial: bool = False):
+    def __init__(self, catalog: CardCatalog | None = None, *, spatial: bool = False,
+                 item_zones: tuple[ItemZone, ...] = (),
+                 observation_profile: ObservationProfile | None = None,
+                 aura_profiles: AuraProfiles | None = None,
+                 combat_cues: tuple[CombatCueSpec, ...] = ()):
         self.spatial = spatial
+        self.item_zones = item_zones
+        self.observation_profile = observation_profile
+        self.aura_profiles = aura_profiles
+        self.combat_cues = combat_cues
         self.phase_detector = PhaseTemplateDetector()
         self.battle_detector = BattleCounterDetector()
         self.visual_matcher = CatalogVisualMatcher(catalog) if catalog is not None else None
@@ -258,6 +271,7 @@ class StreamFrameAnalyzer:
         transition_band: TransitionBand | None = None
         transition_hint: TransitionHint | None = None
         opponent_row: OpponentRow | None = None
+        extended = ExtendedFrame()
         if (
             field_view
             and not tall_layout
@@ -286,8 +300,22 @@ class StreamFrameAnalyzer:
                     settled_opponent=opponent_settled,
                     variable_opponent_layout=self.variable_opponent_layout,
                 )
+            extended = observe_extended(
+                phone, character_state,
+                board_verified=bool(character_state or opponent_row) and not blocked
+                and not bool(banner and banner.get("verified")),
+                items=self.item_zones, profile=self.observation_profile,
+                auras=self.aura_profiles, matcher=self.visual_matcher,
+                cues=self.combat_cues,
+            )
+            character_state += extended.characters
         else:
             self._opponent_field.reset()
+            if self.observation_profile and self.observation_profile.panels and not tall_layout:
+                phone = cv2.resize(canonical, (772, 360), interpolation=cv2.INTER_AREA)
+                extended = observe_extended(phone, (), board_verified=False,
+                                            profile=self.observation_profile)
+                character_state = extended.characters
         # Do not apply fixed three-slot identity candidates to a row whose
         # visible positions have not been bound to persistent slots.
         if (opponent_row is not None or self.variable_opponent_layout) and character_roster is not None:
@@ -331,4 +359,5 @@ class StreamFrameAnalyzer:
             transition_band=transition_band,
             transition_hint=transition_hint,
             opponent_row=opponent_row,
+            extended=extended,
         )

@@ -154,18 +154,37 @@ def _catalog_support_references():
     return np.asarray(refs, dtype=np.int16), identities
 
 
+def _block_sums(values):
+    values = np.add.reduceat(values, np.arange(0, 47, 8), axis=-3, dtype=np.int32)
+    return np.add.reduceat(values, np.arange(0, 37, 8), axis=-2, dtype=np.int32)
+
+
+@lru_cache(maxsize=1)
+def _support_block_sums():
+    return _block_sums(_catalog_support_references()[0])
+
+
 def _support_identity(tile):
     refs, identities = _catalog_support_references()
     if len(refs) < 2:
         return None
-    errors = np.abs(refs - tile).mean(axis=(2, 3, 4)) / 255
-    distances = errors.min(axis=1)
-    best, second = np.argsort(distances)[:2]
-    variant = int(errors[best].argmin())
-    if (distances[best] > .10 or distances[second] - distances[best] < .025 or
-            correlation(tile, refs[best, variant].astype(np.uint8)) < .84):
+    # Block sums give a lower bound on pixel L1 distance. Restrict the full
+    # comparison to candidates that could pass the distance and margin gates.
+    lower = np.abs(_support_block_sums() - _block_sums(tile)).sum(axis=(2, 3, 4))
+    lower = lower.min(axis=1) / (47 * 37 * 3 * 255)
+    candidates = np.flatnonzero(lower <= .125)
+    if not len(candidates) or lower[candidates].min() > .10:
         return None
-    return identities[best]
+    errors = np.abs(refs[candidates] - tile).mean(axis=(2, 3, 4)) / 255
+    distances = errors.min(axis=1)
+    order = np.argsort(distances)
+    best = int(order[0])
+    second_distance = float(distances[order[1]]) if len(order) > 1 else float("inf")
+    variant = int(errors[best].argmin())
+    if (distances[best] > .10 or second_distance - distances[best] < .025 or
+            correlation(tile, refs[candidates[best], variant].astype(np.uint8)) < .84):
+        return None
+    return identities[candidates[best]]
 
 
 def read_support_slots(frame):
