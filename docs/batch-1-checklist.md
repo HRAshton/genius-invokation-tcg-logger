@@ -20,7 +20,7 @@ does not establish full-match accuracy.
 | --- | --- | --- |
 | UI-01a | Button shape/color recognition | Implemented |
 | UI-01b | Active/inactive appearance of two reviewed skill buttons | Implemented |
-| UI-01c | Remaining skill-button positions and states | Partial: dim third/fourth positions on recorded RU frames; active examples missing |
+| UI-01c | Remaining skill-button positions and states | Partial, WIP: recorded dim positions and charged fourth button; synthetic active third in both row layouts; real active third examples and current CI required |
 | UI-01d | Switch/confirm/end-turn button states | Partial: selection-confirm appearance; switch/end and inactive confirm not verified |
 | UI-02a | Main match phases | Implemented |
 | UI-02b | Text-independent visual phase cues | Implemented in supported layouts |
@@ -47,13 +47,30 @@ does not establish full-match accuracy.
 | CH-04c | Confirmed aura removal | Partial: confirmed empty/subset state supported; visual absence evidence missing |
 | CH-04d | Reapplication of same aura | Partial: confirmed removal/reappearance sequence supported; real sequence missing |
 
+## Current work item: UI-01c (WIP limit 1)
+
+Acceptance checklist for the calibrated 772x360 reference layout:
+
+- [x] Read both three- and four-button row geometry.
+- [x] Recorded dim third/fourth controls and mixed active/dim rows.
+- [x] Inspect real charged fourth button; calibrate glow-aware recognition.
+- [x] Prevent left mask from shifting the row indices; retain known
+  positions when only the rightmost button is unreadable.
+- [x] Add real-fixture and synthetic position/masking regression tests.
+- [ ] Run the new regression tests and full CI on the current HEAD.
+- [ ] Real active rightmost button on a three-button row and real active
+  third (extra skill) on a four-button row. Synthetic crop relocation
+  does not substitute for these samples.
+
+Do not advance UI-01d until UI-01c is closed or explicitly accepted as
+blocked by missing evidence. The percentage is unchanged until then.
+
 ## Acceptance gates
 
 - [x] CH-05: existing Replay v4 path for confirmed HP, energy, active
   slots and positive aura evidence; no schema changes.
 - [x] Passive visual observation only.
-- [x] Last fully green HEAD e7f202c (run 52722211237).
-- [ ] Previous HEAD 2c89ab6 failed Ruff SIM300; fix prepared in this increment.
+- [x] Previous HEAD f12ed1b passed Offline validation (run 52725742091).
 - [ ] Current HEAD CI and full repository regression checks.
 - [ ] Annotated full EN/RU matches, including stable opponent turns.
 - [ ] Multiple aura icons, confirmed removal/reapplication, real revival,
