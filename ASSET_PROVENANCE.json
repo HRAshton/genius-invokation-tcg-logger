@@ -850,7 +850,7 @@
     },
     {
       "path": "tests/fixtures/action_phase_5.jpg",
-      "git_blob_sha1": "d18cde69d3c818f0e5042dca12ccc48c04f7929a",
+      "git_blob_sha1": "f8c9ead83e7aaebcb0d57f1cfb755226b43d4ca1",
       "scope": "test_fixture",
       "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
       "redistribution": "unreviewed",
