@@ -117,6 +117,12 @@ complete EN and RU match with overlapping panels, rapid changes, glow,
 multi-digit PvE HP and timestamps for expected values. Keep private recordings
 outside the repository until rights and privacy are reviewed.
 
+An offline pass over the local 48-frame fixture slideshow produced identical
+events, observations and player state in normal and detailed modes. Elapsed
+times were 9.178 s and 9.285 s respectively; the trace contained 342 records
+and 178,088 bytes. This is a synthetic slideshow and provides no full-match
+accuracy or performance guarantee.
+
 Roster decisions now retain vote evidence and reasons. Panel and combat-cue
 tracker decisions and health context references are also traced.
 `tools/evaluate_aura_stress.py` exercises synthetic lighting, clipping and
