@@ -25,6 +25,9 @@ jobs, distribution and mypy; Ruff failed on two SIM300 conditions in
 the angle masks (run 52723578756). This increment replaces those
 comparisons with equivalent NumPy ufuncs without changing CI. Eighth
 increment `f12ed1b` passed Offline validation (run 52725742091).
+Ninth increment `2700b22` passed Offline validation (run 52726872947).
+Per the user's updated workflow, missing local/empirical verification
+is recorded as deferred rather than blocking the next implementation item.
 
 This branch is an **incomplete Batch 1 candidate for local validation**,
 not a completed roadmap or empirical validation report. It preserves
@@ -40,12 +43,12 @@ estimate, explicit fixture gaps and acceptance criteria.
 | OBS-01, OBS-02 | Existing template, geometry and Catalog recognition; reuse phone widget HP glyphs and enemy recognition. Broader localization/layout coverage unverified. |
 | OBS-03, OBS-04 | Partial: stream samples the calibrated field and links changed state to timestamped ledger observations and optional proof frames. Character HP, energy, active and aura evidence now carries calibrated sample-window envelopes and spatial links matching side, slot, field and value. No continuous coverage during all phases or detail panels yet. |
 | OBS-05–07 | New temporal confirmation, per-field abstention, no duplicate unchanged state, no combat cause attribution. Needs real sequence validation. |
-| UI-01–03 | Gold/blue hourglass and three-/four-button appearance observations, selection-confirm icon with existing selection context, and text-independent central transition band appearance are exposed in FrameAnalysis/spatial output. Recorded RU fixtures cover dim third/fourth buttons and a charged fourth button. The glow-aware classifier and positive empty-left-board guard are added for UI-01c. Real active third examples, switch/end-turn states, exact transition semantics and full RU/EN sequences remain open. |
+| UI-01–03 | Gold/blue hourglass and three-/four-button appearance observations, selection-confirm icon with existing selection context, and text-independent central transition band appearance are exposed in FrameAnalysis/spatial output. Recorded RU fixtures cover dim third/fourth buttons and a charged fourth button. The glow-aware classifier and positive empty-left-board guard are added for UI-01c. UI-01d adds selection/switch confirmation and end-round prompt appearance using existing calibrated templates, with independent brightness and unknown states. Real active third examples, real disabled/switch/end prompt sequences, EN switch/end recognition, exact transition semantics and full RU/EN sequences remain open. |
 | CH-01 | HP integration for both three-slot rows in the supported context; both sides' active/standby energy uses catalog-bound 1–3 pip geometry and the existing video energy reader. Opponent geometry is calibrated on existing saved frames; broader layout coverage remains unverified. |
 | CH-02 | Active slot reconciliation and stable positional mapping, including explicit opponent knockout layouts. A stricter opponent-turn path now requires blue/dim controls, adjacent low-motion samples, and complete readable rows on both sides. Actual settled-opponent sequences and other layouts remain unverified. |
 | CH-03 | Absolute observed HP=0 and positive recovery update existing defeated state; no inferred death on missing data. Full real revival sequence required. One-, two- and four-card opponent rows now retain debounced unbound screen-order HP/target evidence in Replay; stable identity mapping for variable PvE rows remains open. |
 | CH-04 | The existing video aura reader now supplies positive slot-bound observations on both sides. Debounced evidence is linked to a no-op unresolved observation event, never to a complete aura-set update. Positive elements are deduplicated per slot observation lifetime, not merely against the last icon. Confirmed defeat resets this evidence cache, without asserting removal. Typed complete-set facts now support temporal confirmation and the existing Replay v4 `auras_set` event, including empty sets and subsequent reappearance. The visual full-strip detector remains open; current readers still emit only positive single icons. |
-| CH-05 | Existing Replay v4 absolute state, active-character and unresolved observation events are used, with evidence. Eighth increment CI passed; current UI-01c regression tests require CI. |
+| CH-05 | Existing Replay v4 absolute state, active-character and unresolved observation events are used, with evidence. Ninth increment CI passed; current UI-01d regression tests require CI. |
 | EQ-01–03, ST-01–03 | Existing enemy shield and equipment-related readers/tests are building blocks; continuous equipment identity, presence, status and counter reconciliation still required. |
 | FLD-01, PNL-01–04 | Existing phone object/field observation and panel classification modules are building blocks; full two-sided Replay integration, identity refinement and counters remain pending. |
 | CMB-01–03, FUS-01–02 | Replay supports combat events, but evidence-backed causal fusion is not implemented by this increment. Absolute HP changes deliberately do not emit damage or healing. |
@@ -290,3 +293,14 @@ and calculated the relevant ring/inner fractions and radial means.
 New regression tests are authored, not executed locally. Full checkout
 and local lint/type tools remain unavailable. No acceptance result is
 claimed for the new HEAD until CI and required real examples are present.
+
+UI-01d: confirm shape is matched separately from the rendered brightness
+of the aligned template. A positive template with ambiguous brightness
+is unknown, not inactive. Existing Russian switch/end label templates
+provide context; a switch requires a unique corroborated portrait and
+the confirm icon supplies its appearance. A visible end-round prompt
+is not an end-round action or evidence of input acceptance. Switch
+confirmation blocks character-state updates while selected. Synthetic
+brightness transformations and template compositions exercise the
+branches; real inactive/switch/end samples and non-Russian templates
+remain deferred. New full tests are not run locally (checkout unavailable).
