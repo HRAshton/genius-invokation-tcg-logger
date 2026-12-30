@@ -35,7 +35,7 @@ def _validate_policy(policy: dict[str, Any]) -> None:
         if not isinstance(scope, str) or not scope or not isinstance(limits, dict) or not limits:
             raise EvaluationError("Each acceptance target requires nonempty metric limits")
         for name, limit in limits.items():
-            if name not in allowed or isinstance(limit, bool) or not isinstance(limit, (int, float)):
+            if name not in allowed or isinstance(limit, bool) or not isinstance(limit, int | float):
                 raise EvaluationError(f"Invalid acceptance limit: {scope}.{name}")
             if not math.isfinite(limit) or limit < 0:
                 raise EvaluationError(f"Invalid acceptance limit: {scope}.{name}")

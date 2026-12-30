@@ -47,7 +47,7 @@ def _policy(path: Path | None) -> dict[str, Any]:
     if not isinstance(limits, dict) or not limits:
         raise ValueError("Runtime policy requires nonempty limits")
     for key, limit in limits.items():
-        if (key not in _LIMITS or isinstance(limit, bool) or not isinstance(limit, (int, float))
+        if (key not in _LIMITS or isinstance(limit, bool) or not isinstance(limit, int | float)
                 or not math.isfinite(limit) or limit <= 0):
             raise ValueError(f"Invalid runtime limit: {key}")
     return value
@@ -94,7 +94,7 @@ def _measure(summary: dict[str, Any], root: Path, expected_matches: int, proof: 
     for key in ("media_seconds", "elapsed_seconds", "effective_processing_fps",
                 "processing_realtime_factor", "cpu_seconds"):
         value = metrics[key]
-        if (isinstance(value, bool) or not isinstance(value, (int, float))
+        if (isinstance(value, bool) or not isinstance(value, int | float)
                 or not math.isfinite(value) or value < 0):
             errors.append(f"Invalid runtime measurement: {key}")
     matches = summary.get("matches", [])
@@ -159,7 +159,7 @@ def run_runtime_benchmark(
             metrics, errors = _measure(summary, directory, expected_matches, proof)
             for key, limit in policy["limits"].items():
                 actual = metrics.get(key.split("_", 1)[1])
-                if (not isinstance(actual, (int, float)) or not math.isfinite(actual)
+                if (not isinstance(actual, int | float) or not math.isfinite(actual)
                         or (_LIMITS[key] == "min" and actual < limit)
                         or (_LIMITS[key] == "max" and actual > limit)):
                     errors.append(f"{key}: observed {actual!r}, required {limit}")
@@ -176,7 +176,7 @@ def run_runtime_benchmark(
     for key in ("elapsed_seconds", "effective_processing_fps", "processing_realtime_factor",
                 "peak_rss_bytes", "cpu_seconds", "output_bytes"):
         values = [run["metrics"].get(key) for run in runs]
-        if all(isinstance(value, (int, float)) and math.isfinite(value) for value in values):
+        if all(isinstance(value, int | float) and math.isfinite(value) for value in values):
             aggregates[key] = {"min": min(values), "median": statistics.median(values), "max": max(values)}
         else:
             aggregates[key] = None

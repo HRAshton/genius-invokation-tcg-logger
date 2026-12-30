@@ -74,7 +74,7 @@ def editor_face_matcher(catalog, faces, *, strip=False):
             continue
         ref = cv2.resize(faces[art], size, interpolation=cv2.INTER_AREA)[ys, xs].astype(np.float32)
         ref -= ref.mean((0, 1), keepdims=True)
-        ref /= max(1, np.linalg.norm(ref))
+        ref /= max(1.0, float(np.linalg.norm(ref)))
         refs.append((ids, ref))
 
     def match(frame, x):
@@ -84,7 +84,7 @@ def editor_face_matcher(catalog, faces, *, strip=False):
         y = 55 if strip else 175
         sample = frame[y+ys.start:y+ys.stop, x+xs.start:x+xs.stop].astype(np.float32)
         sample -= sample.mean((0, 1), keepdims=True)
-        sample /= max(1, np.linalg.norm(sample))
+        sample /= max(1.0, float(np.linalg.norm(sample)))
         scores = sorted(((float((sample*ref).sum()), ids) for ids, ref in refs),
                         key=lambda item: item[0], reverse=True)
         if len(scores) < 2:

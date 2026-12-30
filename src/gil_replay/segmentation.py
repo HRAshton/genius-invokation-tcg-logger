@@ -136,11 +136,8 @@ class CardPresentationSegmenter:
                     or actor_changed or identity_changed):
                 completed = self._finish()
         if presentation.get("stage") == "artwork":
-            previous = max(
-                (value for value in self._items if value.get("stage") == "artwork"),
-                key=self._rank,
-                default=None,
-            )
+            artwork = [value for value in self._items if value.get("stage") == "artwork"]
+            previous = max(artwork, key=self._rank) if artwork else None
             if previous is None or self._rank(item) > self._rank(previous):
                 if previous is not None:
                     previous.pop("_proof_frame", None)

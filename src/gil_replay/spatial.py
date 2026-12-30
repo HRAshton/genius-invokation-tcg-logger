@@ -60,7 +60,7 @@ def frame_elements(canonical, *, phase, details, field_dice, presentation, roste
     elements: list[dict[str, Any]] = []
 
     def add(kind, region, *, slot=None, side=None, identity=None, basis="sample_region"):
-        if not isinstance(region, (list, tuple)) or len(region) != 4:
+        if not isinstance(region, list | tuple) or len(region) != 4:
             return
         a, b, c, d = map(float, region)
         # Undo unzoom_to_reference's centered placement before mapping to source.
@@ -172,7 +172,7 @@ class SpatialLog:
             frame = self.frames.get(obs["at_ms"])
             region = obs.get("region")
             def covered(element, region=region):
-                if not isinstance(region, (list, tuple)) or len(region) != 4:
+                if not isinstance(region, list | tuple) or len(region) != 4:
                     return False
                 a, b, c, d = element["canonical_region"]
                 return (region[0] <= a + .001 and region[1] <= b + .001 and
@@ -240,7 +240,7 @@ def phone_field_elements(field, centers):
     elif isinstance(objects, list):
         for row in objects:
             box = row.get("box")
-            if row.get("state") != "occupied" or not isinstance(box, (list, tuple)) or len(box) != 4:
+            if row.get("state") != "occupied" or not isinstance(box, list | tuple) or len(box) != 4:
                 continue
             x, y, w, h = box
             add(row.get("kind"), (x, y, x+w, y+h), slot=None, side=row.get("side"))
