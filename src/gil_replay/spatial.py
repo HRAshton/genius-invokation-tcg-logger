@@ -117,7 +117,7 @@ def frame_elements(canonical, *, phase, details, field_dice, presentation, roste
             side=banner.get("side"), identity=banner.get("label"))
     for fact in character_state:
         add(f"character_{fact.field}", character_fact_region(fact),
-            slot=fact.slot, side=fact.side, identity=fact.value,
+            slot=fact.slot, side=fact.side, identity=fact.json_value(),
             basis="calibrated_sample_envelope")
     for control in action_controls:
         count = len(elements)

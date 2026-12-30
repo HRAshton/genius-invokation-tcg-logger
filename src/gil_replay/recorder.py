@@ -535,7 +535,20 @@ class MatchRecorder:
             if character is None:
                 continue
             payload: dict[str, Any]
-            if fact.field == "aura":
+            if fact.field == "aura_set":
+                if not isinstance(fact.value, tuple) or character["defeated"] is True:
+                    continue
+                # The typed complete-set input is distinct from a positive
+                # icon or a missing sample. No current phone detector claims
+                # completeness without calibrated full-strip evidence.
+                auras = list(fact.value)
+                aura_key = (fact.side, fact.slot)
+                self._positive_auras_seen[aura_key] = set(auras)
+                if character["auras"] == auras:
+                    continue
+                kind = "auras_set"
+                payload = {"player_id": actor, "character_id": character_id, "auras": auras}
+            elif fact.field == "aura":
                 if not isinstance(fact.value, str) or character["defeated"] is True:
                     continue
                 aura_key = (fact.side, fact.slot)
@@ -577,9 +590,10 @@ class MatchRecorder:
                 at_ms=at_ms, kind="character_state",
                 value={
                     "actor_side": fact.side, "slot": fact.slot, "field": fact.field,
-                    "value": fact.value, "previous_sample_ms": previous_at_ms,
+                    "value": fact.json_value(), "previous_sample_ms": previous_at_ms,
                     **({"capacity": fact.capacity} if fact.capacity is not None else {}),
                     **({"scope": "positive_only"} if fact.field == "aura" else {}),
+                    **({"scope": "complete_set"} if fact.field == "aura_set" else {}),
                 },
                 confidence=0.8, detector="character-state-two-sample-v1",
                 region=character_fact_region(fact) if frame is not None else None,
