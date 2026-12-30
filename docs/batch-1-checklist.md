@@ -8,10 +8,11 @@ totaled 18/28. The new opponent-turn path adds one partial item, not a
 verified completion.
 
 **Current estimate:** 18 implemented in the supported layout / 28 (64%);
-25/28 (89%) including seven partial candidates (opponent-turn path,
-three complete-aura contract items, remaining skill buttons, selection
-controls and transition bands). Three items remain open, plus visual
-calibration and empirical validation of the partial and implemented items.
+27/28 (96%) have implementation work (18 implemented and 9 partial).
+One item remains open. The strict completion estimate is unchanged;
+the new partial items are synthetic reference scaling/letterbox checks
+and unbound PvE row observations. Visual calibration and empirical
+validation of all supported items remain necessary.
 Partial does not mean the visual requirement is fulfilled. Mark an item implemented only in its stated scope. A green CI
 does not establish full-match accuracy.
 
@@ -28,7 +29,7 @@ does not establish full-match accuracy.
 | UI-03a | HP digits | Implemented |
 | UI-03b | Energy pips | Implemented |
 | UI-03c | Round and dice counters | Implemented in existing scope |
-| UI-03d | Resolution/localization validation | Open |
+| UI-03d | Resolution/localization validation | Partial: EN/RU reference normalization and synthetic letterbox checks; real desktop/resolution matrix missing |
 | CH-01a | Local HP in calibrated three-slot layout | Implemented |
 | CH-01b | Opponent HP in calibrated three-slot layout | Implemented |
 | CH-01c | Local catalog-bound energy | Implemented |
@@ -40,7 +41,7 @@ does not establish full-match accuracy.
 | CH-03a | Observed defeat | Implemented |
 | CH-03b | Preserve known values across unknown frames | Implemented |
 | CH-03c | Real revival sequence | Open |
-| CH-03d | Other PvE slot configurations | Open |
+| CH-03d | Other PvE slot configurations | Partial: 1/2/4-card unbound HP/target observations; persistent identity mapping missing |
 | CH-04a | Positive elemental icon evidence | Implemented |
 | CH-04b | Multiple simultaneous auras / complete sets | Partial: typed full-set reconciliation; visual detector missing |
 | CH-04c | Confirmed aura removal | Partial: confirmed empty/subset state supported; visual absence evidence missing |
@@ -51,7 +52,8 @@ does not establish full-match accuracy.
 - [x] CH-05: existing Replay v4 path for confirmed HP, energy, active
   slots and positive aura evidence; no schema changes.
 - [x] Passive visual observation only.
-- [x] Previous HEAD e7f202c passed Offline validation (run 52722211237).
+- [x] Last fully green HEAD e7f202c (run 52722211237).
+- [ ] Previous HEAD 2c89ab6 failed Ruff SIM300; fix prepared in this increment.
 - [ ] Current HEAD CI and full repository regression checks.
 - [ ] Annotated full EN/RU matches, including stable opponent turns.
 - [ ] Multiple aura icons, confirmed removal/reapplication, real revival,

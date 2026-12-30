@@ -20,7 +20,10 @@ nested conditional without modifying any gate. The third increment at
 `6d5d9150229e749ebbf99fb2e4359e2c9d757cdc` passed Offline validation
 (run 52721475283). The sixth increment at
 `e7f202cd6eaf95738901138d3b0a51542f152272` passed Offline validation
-(run 52722211237).
+(run 52722211237). Seventh increment `2c89ab6` passed all six test
+jobs, distribution and mypy; Ruff failed on two SIM300 conditions in
+the angle masks (run 52723578756). This increment replaces those
+comparisons with equivalent NumPy ufuncs without changing CI.
 
 This branch is an **incomplete Batch 1 candidate for local validation**,
 not a completed roadmap or empirical validation report. It preserves
@@ -39,15 +42,32 @@ estimate, explicit fixture gaps and acceptance criteria.
 | UI-01–03 | Gold/blue hourglass and three-/four-button appearance observations, selection-confirm icon with existing selection context, and text-independent central transition band appearance are exposed in FrameAnalysis/spatial output. Recorded RU fixtures cover dim third/fourth buttons. Active third/fourth examples, switch/end-turn states, exact transition semantics and full RU/EN sequences remain open. |
 | CH-01 | HP integration for both three-slot rows in the supported context; both sides' active/standby energy uses catalog-bound 1–3 pip geometry and the existing video energy reader. Opponent geometry is calibrated on existing saved frames; broader layout coverage remains unverified. |
 | CH-02 | Active slot reconciliation and stable positional mapping, including explicit opponent knockout layouts. A stricter opponent-turn path now requires blue/dim controls, adjacent low-motion samples, and complete readable rows on both sides. Actual settled-opponent sequences and other layouts remain unverified. |
-| CH-03 | Absolute observed HP=0 and positive recovery update existing defeated state; no inferred death on missing data. Full real revival sequence required. |
+| CH-03 | Absolute observed HP=0 and positive recovery update existing defeated state; no inferred death on missing data. Full real revival sequence required. One-, two- and four-card opponent rows now retain debounced unbound screen-order HP/target evidence in Replay; stable identity mapping for variable PvE rows remains open. |
 | CH-04 | The existing video aura reader now supplies positive slot-bound observations on both sides. Debounced evidence is linked to a no-op unresolved observation event, never to a complete aura-set update. Positive elements are deduplicated per slot observation lifetime, not merely against the last icon. Confirmed defeat resets this evidence cache, without asserting removal. Typed complete-set facts now support temporal confirmation and the existing Replay v4 `auras_set` event, including empty sets and subsequent reappearance. The visual full-strip detector remains open; current readers still emit only positive single icons. |
-| CH-05 | Existing Replay v4 absolute state, active-character and unresolved observation events are used, with evidence. Sixth increment CI passed including lint. Current UI extension requires full validation. |
+| CH-05 | Existing Replay v4 absolute state, active-character and unresolved observation events are used, with evidence. Seventh increment tests/distribution passed; lint fix and new PvE/scale coverage require CI. |
 | EQ-01–03, ST-01–03 | Existing enemy shield and equipment-related readers/tests are building blocks; continuous equipment identity, presence, status and counter reconciliation still required. |
 | FLD-01, PNL-01–04 | Existing phone object/field observation and panel classification modules are building blocks; full two-sided Replay integration, identity refinement and counters remain pending. |
 | CMB-01–03, FUS-01–02 | Replay supports combat events, but evidence-backed causal fusion is not implemented by this increment. Absolute HP changes deliberately do not emit damage or healing. |
 | Batch 5 | Not run. Need annotated full EN/RU matches, environment details, baseline comparisons and metrics. |
 
 ## Scope and uncertainty
+
+The unbound PvE row adapter consumes the same existing enemy detector
+as the stable three-slot path. A row of one, two or four cards without
+explicit knockout mapping is retained as a timestamped `opponent_row`
+observation and no-op `observation_unresolved` event after two identical
+adjacent samples. Positions are screen order, not persistent character
+IDs. Missing HP remains null. Row changes never emit defeat, damage,
+active-character changes or create roster entries. The row tracker resets
+on a new battle. Tests cover existing one/two/four-card fixtures and
+synthetic temporal transitions. Fixed three-slot opponent identity candidates are suppressed when an
+unbound row is observed in the same frame. Persistent variable-layout
+binding still needs separate work; no claim is made for unknown layouts.
+
+Synthetic letterbox tests use recorded EN/RU frames normalized to the
+existing reference aspect. They verify preservation of normalized
+pixels and control observations, not real desktop or resolution accuracy.
+
 
 Action UI recognition uses the existing gold hourglass detector plus
 blue glyph color/geometry, and a pair of calibrated circular skill-button
@@ -248,3 +268,8 @@ side-window RGB means in decoded pixels. The recorded fixture tests and
 full CI are pending. Local `git ls-remote` still fails to resolve
 `github.com`; Ruff and mypy are unavailable locally. No local suite pass
 is claimed for this increment.
+
+PvE/scale increment: the recorded enemy fixture expectations reuse the
+existing passing enemy detector regression matrix. New adapter, recorder
+and synthetic letterbox tests have been authored but not executed locally;
+the complete project checkout remains unavailable. Current CI is required.
