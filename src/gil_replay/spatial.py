@@ -48,7 +48,7 @@ def source_crop(frame, viewport, content_bounds):
 
 def frame_elements(canonical, *, phase, details, field_dice, presentation, roster,
                    hand, tuning, banner, crop, zoom, source_size, hand_count=None,
-                   phase_score=None, controls=True, character_state=()):
+                   phase_score=None, controls=True, character_state=(), action_controls=()):
     """Project detector regions to source pixels. Regions are not inferred hitboxes."""
     height, width = canonical.shape[:2]
     x0, y0, x1, y1 = crop
@@ -119,6 +119,12 @@ def frame_elements(canonical, *, phase, details, field_dice, presentation, roste
         add(f"character_{fact.field}", character_fact_region(fact),
             slot=fact.slot, side=fact.side, identity=fact.value,
             basis="calibrated_sample_envelope")
+    for control in action_controls:
+        count = len(elements)
+        add(control.kind, control.region, slot=control.slot,
+            side=control.turn_hint, identity=control.kind, basis="calibrated_control_appearance")
+        if len(elements) > count:
+            elements[-1]["state"] = control.state
     if controls:
         # These are calibrated control regions, not a general clickability test.
         from . import encounter_ui

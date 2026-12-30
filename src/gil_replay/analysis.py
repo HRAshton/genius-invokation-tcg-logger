@@ -8,6 +8,7 @@ import cv2
 import numpy as np
 
 from .action_banners import observe_action_banner
+from .action_ui import ActionControl, observe_action_controls
 from .battle import BattleCounterDetector
 from .catalog import CardCatalog
 from .character_tracking import CharacterFact
@@ -58,6 +59,7 @@ class FrameAnalysis:
     action_banner: dict[str, Any] | None = None
     spatial: dict[str, Any] | None = None
     character_state: tuple[CharacterFact, ...] = ()
+    action_controls: tuple[ActionControl, ...] = ()
 
 
 class StreamFrameAnalyzer:
@@ -235,19 +237,20 @@ class StreamFrameAnalyzer:
                         hand_count=int(action_hand_count["count"]),
                     )
         character_state: tuple[CharacterFact, ...] = ()
+        action_controls: tuple[ActionControl, ...] = ()
         if (
             field_view
             and not tall_layout
             and self.crop_zoom in {None, (1.0, 1.0)}
             and phase in {None, "action_phase"}
-            and card_presentation is None
-            and elemental_tuning is None
         ):
             phone = cv2.resize(canonical, (772, 360), interpolation=cv2.INTER_AREA)
-            character_state = observe_character_state(
-                phone, capacities=self.character_energy_capacities,
-                opponent_capacities=self.opponent_energy_capacities,
-            )
+            action_controls = observe_action_controls(phone)
+            if card_presentation is None and elemental_tuning is None:
+                character_state = observe_character_state(
+                    phone, capacities=self.character_energy_capacities,
+                    opponent_capacities=self.opponent_energy_capacities,
+                )
         banner = observe_action_banner(canonical) if field_view else None
         spatial = None
         if self.spatial:
@@ -258,6 +261,7 @@ class StreamFrameAnalyzer:
                 tuning=elemental_tuning, banner=banner,
                 hand_count=action_hand_count,
                 character_state=character_state,
+                action_controls=action_controls,
                 phase_score=phase_score,
                 crop=source_crop(frame, presence.viewport, content_bounds), zoom=self.crop_zoom,
                 source_size=(frame.shape[1], frame.shape[0]),
@@ -278,4 +282,5 @@ class StreamFrameAnalyzer:
             action_banner=banner,
             spatial=spatial,
             character_state=character_state,
+            action_controls=action_controls,
         )
