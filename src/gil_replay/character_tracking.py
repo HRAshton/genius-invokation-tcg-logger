@@ -84,6 +84,18 @@ class CharacterStateTracker:
                 p.value not in complete.value for p in positives
             ):
                 current.discard(complete)
+        # An explicitly defeated slot, or a slot with conflicting HP,
+        # cannot also contribute living-character facts in this sample.
+        # Suppress those facts before temporal consensus, not only after
+        # a zero-HP event has been recorded.
+        blocked_slots = {
+            (side, slot) for (side, field_name, slot), group in groups.items()
+            if field_name == "hp" and (len(group) != 1 or any(f.value == 0 for f in group))
+        }
+        current = {
+            fact for fact in current
+            if fact.field == "hp" or (fact.side, fact.slot) not in blocked_slots
+        }
         adjacent = (
             self.previous_at_ms is not None
             and at_ms - self.previous_at_ms <= self.max_gap_ms

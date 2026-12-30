@@ -538,6 +538,10 @@ class MatchRecorder:
             if character is None:
                 continue
             payload: dict[str, Any]
+            recovery = (
+                fact.field == "hp" and character["hp"] == 0
+                and isinstance(fact.value, int) and fact.value > 0
+            )
             if fact.field == "aura_set":
                 if not isinstance(fact.value, tuple) or character["defeated"] is True:
                     continue
@@ -573,6 +577,8 @@ class MatchRecorder:
             else:
                 if not isinstance(fact.value, int) or character[fact.field] == fact.value:
                     continue
+                if fact.field == "energy" and character["defeated"] is True:
+                    continue
                 if (
                     fact.field == "energy"
                     and fact.capacity is not None
@@ -586,6 +592,8 @@ class MatchRecorder:
                 payload = {
                     "player_id": actor, "character_id": character_id, fact.field: fact.value,
                 }
+                if recovery:
+                    payload.update(previous_hp=0, transition="observed_revival")
             if not proof_saved:
                 self.record_proof_frame(at_ms, frame)
                 proof_saved = True
@@ -597,6 +605,7 @@ class MatchRecorder:
                     **({"capacity": fact.capacity} if fact.capacity is not None else {}),
                     **({"scope": "positive_only"} if fact.field == "aura" else {}),
                     **({"scope": "complete_set"} if fact.field == "aura_set" else {}),
+                    **({"previous_hp": 0, "transition": "observed_revival"} if recovery else {}),
                 },
                 confidence=0.8, detector="character-state-two-sample-v1",
                 region=character_fact_region(fact) if frame is not None else None,
