@@ -6,6 +6,7 @@ import json
 import os
 import tempfile
 from collections import Counter
+from copy import deepcopy
 from dataclasses import asdict, replace
 from pathlib import Path
 from typing import Any
@@ -31,6 +32,7 @@ from .hand_identity import (
 from .ledger import LedgerWriter, verify_bundle
 from .media import save_array_frame
 from .observation_pipeline import ExtendedFrame
+from .observation_trace import TraceWriter
 from .opponent_row import OPPONENT_ROW_REGION, OpponentRow, OpponentRowTracker, PortraitTrackBinder
 from .proof import build_live_proof_package, file_sha256
 from .trackers import BattleCounterTracker, FieldDiceTracker, HandSampleTracker, dice_delta
@@ -147,6 +149,7 @@ class MatchRecorder:
         catalog: CardCatalog | None = None,
         battle_counter_available: bool = True,
         proof_report: bool = False,
+        trace_level: str = "normal",
     ):
         self.output_directory = output_directory
         self.journal_path = journal_path
@@ -267,6 +270,18 @@ class MatchRecorder:
                 },
             }
         )
+        self.trace: TraceWriter | None = None
+        self._trace_stream = None
+        self._trace_state = None
+        self.trace_path: Path | None = None
+        self.trace_level = trace_level
+        if trace_level not in {"normal", "detailed", "debug"}:
+            raise ValueError("Unknown trace level")
+        if trace_level != "normal":
+            self.trace_path = output_directory / f"{self.match_id}.trace.ndjson"
+            self._trace_stream = self.trace_path.open("x", encoding="utf-8")
+            self.trace = TraceWriter(self._trace_stream, self.match_id, boundary.at_ms, gap)
+            self._trace_state = deepcopy(self.writer.state)
         event = self.writer.append(
             at_ms=boundary.at_ms,
             kind="match_started",
@@ -557,7 +572,15 @@ class MatchRecorder:
         items = observation.items
         if exclude_opponent_characters or self.variable_opponent_layout:
             items = tuple(item for item in items if item.side == "player")
-        for change in self._items.push(at_ms, items):
+        item_changes = self._items.push(at_ms, items)
+        if self.trace is not None:
+            changed_items = {change.after.location for change in item_changes}
+            for item in items:
+                trace_source = f"item:{item.side}:{item.slot}:{item.kind}:{item.key}"
+                self.trace.tracker_decision(at_ms, trace_source, asdict(item),
+                                            "updated" if item.location in changed_items
+                                            else "unchanged_or_unconfirmed")
+        for change in item_changes:
             item = change.after
             actor = self.observer_id if item.side == "player" else self.opponent_id
             if item.slot is None:
@@ -574,7 +597,15 @@ class MatchRecorder:
                     evidence, at_ms, "shield" if item.shield is not None else "charges",
                     (actor, character_id),
                 ))
-        for update in self._field.push(at_ms, observation.field):
+        field_changes = self._field.push(at_ms, observation.field)
+        if self.trace is not None:
+            changed_slots = {update.key for update in field_changes}
+            for fact in observation.field:
+                key = fact.key
+                self.trace.tracker_decision(at_ms, f"field:{key.side}:{key.kind}:{key.slot}",
+                                            asdict(fact), "updated" if key in changed_slots
+                                            else "unchanged_or_unconfirmed")
+        for update in field_changes:
             field_item = update.after
             actor = self.observer_id if field_item.key.side == "player" else self.opponent_id
             event_kind = {"support": "support_set", "summon": "summon_set",
@@ -641,6 +672,14 @@ class MatchRecorder:
             facts = tuple(fact for fact in facts if fact.side == "player")
         previous_at_ms = self._character_state.previous_at_ms
         confirmed = self._character_state.push(at_ms, facts)
+        if self.trace is not None:
+            confirmed_set = set(confirmed)
+            for fact in facts:
+                suffix = f":{fact.value}" if fact.field == "aura" else ""
+                source = f"character:{fact.side}:{fact.slot}:{fact.field}{suffix}"
+                self.trace.tracker_decision(at_ms, source, asdict(fact),
+                                            "confirmed" if fact in confirmed_set
+                                            else "not_confirmed_by_tracker")
         proof_saved = False
         for fact in confirmed:
             actor = self.observer_id if fact.side == "player" else self.opponent_id
@@ -1451,6 +1490,24 @@ class MatchRecorder:
                 record == "event" and item["event"]["kind"] in {"match_ended", "recording_ended"}
             ):
                 os.fsync(stream.fileno())
+        if self.trace is not None:
+            if record == "observation":
+                self.trace.ledger_observation(item["observation"])
+            elif record in {"match_started", "event"}:
+                assert self._trace_state is not None
+                self.trace.ledger_event(item["event"], self._trace_state, self.writer.state)
+                self._trace_state = deepcopy(self.writer.state)
+
+    def trace_frame(self, analysis: Any) -> None:
+        if self.trace is not None:
+            self.trace.frame(analysis)
+            if self.trace_level == "debug":
+                self.trace.write("diagnostic", analysis.at_ms, detector="frame_analyzer",
+                                 presence=analysis.presence, phase_score=analysis.phase_score,
+                                 roster_candidates=[
+                                     {"side": row.get("actor_side"), "slot": row.get("slot"),
+                                      "candidates": row.get("candidates", [])[:3]}
+                                     for row in (analysis.character_roster or [])])
 
     def _append(self, **values: Any) -> dict[str, Any]:
         event = self.writer.append(**values)
@@ -1941,9 +1998,19 @@ class MatchRecorder:
 
     def end(self, boundary: BoundaryEvent, *, victory: bool = False) -> Path:
         try:
-            return self._end(boundary, victory=victory)
+            result = self._end(boundary, victory=victory)
+            if self.trace is not None:
+                self.trace.close(boundary.at_ms, boundary.reason)
+            return result
         finally:
+            if self._trace_stream is not None:
+                self._trace_stream.close()
             self.discard_proof_frames()
+
+    def close_trace_stream(self) -> None:
+        """Close an interrupted trace without fabricating a session ending."""
+        if self._trace_stream is not None:
+            self._trace_stream.close()
 
     def _end(self, boundary: BoundaryEvent, *, victory: bool = False) -> Path:
         if self.closed:

@@ -100,8 +100,11 @@ def run_stream_logger(
     observation_profile: ObservationProfile | None = None,
     aura_profiles: AuraProfiles | None = None,
     combat_cues: tuple[CombatCueSpec, ...] = (),
+    trace_level: str = "normal",
 ) -> dict[str, Any]:
     started_at = time.perf_counter()
+    if trace_level not in {"normal", "detailed", "debug"}:
+        raise ValueError("Unknown trace level")
     if match_id is not None and not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,119}", match_id):
         raise ValueError(
             "match_id must be 1-120 filesystem-safe ASCII characters "
@@ -126,6 +129,7 @@ def run_stream_logger(
     saved: list[Path] = []
     proof_paths: list[Path] = []
     proof_failures: list[dict[str, str]] = []
+    trace_paths: list[Path] = []
     last_at_ms = 0
     last_frame: np.ndarray | None = None
     analyzed_frame_count = 0
@@ -148,6 +152,8 @@ def run_stream_logger(
         for tuning_segment in tuning_segmenter.flush():
             recorder.record_elemental_tuning(tuning_segment)
         saved.append(recorder.end(boundary, victory=victory))
+        if recorder.trace_path is not None:
+            trace_paths.append(recorder.trace_path)
         if geometry is not None:
             geometry.sync(recorder.match_id, recorder.writer)
         if recorder.proof_path is not None:
@@ -223,6 +229,7 @@ def run_stream_logger(
                         catalog=catalog,
                         battle_counter_available=analyzer.battle_detector.available,
                         proof_report=proof_reports,
+                        trace_level=trace_level,
                     )
                     recorder.record_analyzed_frame(at_ms, frame)
                     recorder.record_proof_frame(boundary.at_ms, frame)
@@ -232,6 +239,8 @@ def run_stream_logger(
                         victory=boundary.reason == "result_screen",
                         proof_frame=frame,
                     )
+            if recorder is not None:
+                recorder.trace_frame(analysis)
             battle_advanced = False
             if recorder is not None and analysis.battle_counter is not None:
                 old_battle = recorder.current_battle_index
@@ -284,6 +293,7 @@ def run_stream_logger(
         finally:
             if recorder is not None:
                 recorder.discard_proof_frames()
+                recorder.close_trace_stream()
             if geometry is not None:
                 geometry.close()
 
@@ -314,6 +324,8 @@ def run_stream_logger(
         "proof_reports": [str(path / "report.html") for path in proof_paths],
         "proof_failures": proof_failures,
     }
+    if trace_level != "normal":
+        summary["trace_logs"] = [str(path) for path in trace_paths]
     summary_path = output_directory / f"{session_id}.summary.json"
     atomic_write_bytes(
         summary_path, (json.dumps(summary, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
