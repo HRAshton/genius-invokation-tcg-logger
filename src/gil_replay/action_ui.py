@@ -71,21 +71,40 @@ def _skill_state(frame: np.ndarray, x: int) -> ControlState | None:
     dim_fraction = float(dim[_INNER].mean())
     if ring_fraction >= .55 and bright_fraction >= .20:
         return "active"
+    # A charged burst can have a blue outer glow that obscures much of
+    # the gold rim (phone-enemy-kenki-19). Retain the actual bright icon
+    # and two concentric luminance peaks as independent positive cues.
+    muted = (r > 95) & (r-b > 10) & (g > 65) & (g > b)
+    luminance = tile.mean(2)
+    radial = [float(luminance[np.abs(_RADIUS-n) < .7].mean()) for n in (14, 16, 18)]
+    muted_coverage = min(float(muted[sector].mean()) for sector in _SECTORS)
+    inner_peak = radial[0] - radial[1]
+    outer_peak = radial[2] - radial[1]
+    if (
+        ring_fraction >= .18 and bright_fraction >= .35
+        and muted_coverage >= .40 and inner_peak >= 24 and outer_peak >= 24
+    ):
+        return "active"
     if bright_fraction <= .02 and dim_fraction >= .90:
         if ring_fraction >= .30:
             return "inactive"
         # Dim burst buttons retain a continuous muted rim rather than the
         # saturated gold of other dim skills. Calibrated on Russian frames.
-        muted = (r > 95) & (r-b > 10) & (g > 65) & (g > b)
-        luminance = tile.mean(2)
-        radial = [float(luminance[np.abs(_RADIUS-n) < .7].mean()) for n in (14, 16, 18)]
-        if (
-            all(float(muted[sector].mean()) >= .55 for sector in _SECTORS)
-            and radial[0] - radial[1] >= 12
-            and radial[2] - radial[1] >= 5
-        ):
+        if muted_coverage >= .55 and inner_peak >= 12 and outer_peak >= 5:
             return "inactive"
     return None
+
+
+def _clear_left_slot(frame: np.ndarray) -> bool:
+    """Require visible teal board, not merely a failed button match.
+
+    The leftmost sample is shared by the four-button row and empty board
+    beside the three-button row. Black/neutral masks are not empty board.
+    """
+    tile = frame[289:330, 547:588].astype(np.int16)
+    r, g, b = tile.transpose(2, 0, 1)
+    teal = (g-r >= 10) & (b-r >= 5) & (g >= 75) & (g < 205) & (np.abs(g-b) <= 35)
+    return bool(float(teal.mean()) >= .85)
 
 
 def observe_transition_band(frame: np.ndarray) -> TransitionBand | None:
@@ -138,14 +157,18 @@ def observe_action_controls(frame: np.ndarray) -> tuple[ActionControl, ...]:
     ]
     states = tuple(_skill_state(frame, x) for x in (567, 612, 657, 702))
     left, first, second, last = states
-    # Four visible controls identify the longer row. Otherwise require
-    # both right-row anchors and no competing left-button evidence.
+    # The shared middle pair binds the row. A positively visible left
+    # control or positively visible empty board resolves its layout.
+    # A covered rightmost button stays unknown without renumbering the
+    # other controls. A covered leftmost control leaves the row unbound.
     centers: tuple[int, ...]
     row: tuple[ControlState | None, ...]
-    if all(state is not None for state in states):
+    if first is None or second is None:
+        return tuple(observations)
+    if left is not None:
         centers = (567, 612, 657, 702)
         row = states
-    elif left is None and first is not None and second is not None:
+    elif _clear_left_slot(frame):
         centers = (612, 657, 702)
         row = (first, second, last)
     else:

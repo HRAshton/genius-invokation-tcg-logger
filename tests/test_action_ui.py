@@ -48,6 +48,48 @@ class ActionUITests(unittest.TestCase):
                 self.assertEqual([c.slot for c in controls], list(range(len(expected))))
                 self.assertEqual([c.state for c in controls], expected)
 
+    def test_recorded_charged_fourth_button_and_mixed_rows(self):
+        for name, expected in (
+            ("phone-enemy-kenki-19", ["active", "active", "inactive", "active"]),
+            ("phone-enemy-kenki-13", ["active", "inactive", "inactive"]),
+            ("phone-enemy-two", ["active", "inactive", "inactive", "inactive"]),
+        ):
+            with self.subTest(name=name):
+                rgb = np.asarray(Image.open(FIXTURES.parent / f"{name}.png").convert("RGB"))
+                controls = [c for c in observe_action_controls(rgb) if c.kind == "skill_button"]
+                self.assertEqual([c.slot for c in controls], list(range(len(expected))))
+                self.assertEqual([c.state for c in controls], expected)
+
+    def test_synthetic_active_remaining_positions(self):
+        # The charged icon is a real recorded crop. Its relocation is
+        # synthetic and tests position independence, not real gameplay.
+        charged = np.asarray(Image.open(
+            FIXTURES.parent / "phone-enemy-kenki-19.png"
+        ).convert("RGB"))[289:330, 682:723]
+        for name, slot, center, expected in (
+            ("phone-fischl", 2, 702, ["active", "active", "active"]),
+            ("phone-rhodeia", 2, 657, ["active", "active", "active", "inactive"]),
+        ):
+            with self.subTest(name=name, slot=slot):
+                rgb = np.asarray(Image.open(FIXTURES.parent / f"{name}.png").convert("RGB")).copy()
+                rgb[289:330, center-20:center+21] = charged
+                controls = [c for c in observe_action_controls(rgb) if c.kind == "skill_button"]
+                self.assertEqual([c.slot for c in controls], list(range(len(expected))))
+                self.assertEqual([c.state for c in controls], expected)
+
+    def test_masked_four_button_row_never_renumbers_visible_controls(self):
+        rgb = np.asarray(Image.open(FIXTURES.parent / "phone-rhodeia.png").convert("RGB"))
+        for shade in (0, 120):
+            with self.subTest(shade=shade):
+                masked = rgb.copy()
+                masked[289:330, 547:588] = shade
+                self.assertFalse(any(c.kind == "skill_button" for c in observe_action_controls(masked)))
+        masked = rgb.copy()
+        masked[289:330, 682:723] = 0
+        controls = [c for c in observe_action_controls(masked) if c.kind == "skill_button"]
+        self.assertEqual([(c.slot, c.state) for c in controls],
+                         [(0, "active"), (1, "active"), (2, "inactive")])
+
     def test_selection_confirm_icon_and_context(self):
         rgb = np.asarray(Image.open(
             FIXTURES.parent / "migration" / "selection-new20.png"
