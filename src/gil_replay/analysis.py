@@ -12,6 +12,8 @@ from .action_ui import (
     ActionControl,
     OpponentFieldStability,
     TransitionBand,
+    TransitionHint,
+    classify_transition,
     observe_action_controls,
     observe_transition_band,
 )
@@ -68,6 +70,7 @@ class FrameAnalysis:
     character_state: tuple[CharacterFact, ...] = ()
     action_controls: tuple[ActionControl, ...] = ()
     transition_band: TransitionBand | None = None
+    transition_hint: TransitionHint | None = None
     opponent_row: OpponentRow | None = None
 
 
@@ -251,18 +254,21 @@ class StreamFrameAnalyzer:
         character_state: tuple[CharacterFact, ...] = ()
         action_controls: tuple[ActionControl, ...] = ()
         transition_band: TransitionBand | None = None
+        transition_hint: TransitionHint | None = None
         opponent_row: OpponentRow | None = None
         if (
             field_view
             and not tall_layout
             and self.crop_zoom in {None, (1.0, 1.0)}
-            and phase in {None, "action_phase"}
+            and phase in {None, "action_phase", "end_phase", "localized_phase_banner"}
         ):
             phone = cv2.resize(canonical, (772, 360), interpolation=cv2.INTER_AREA)
             action_controls = observe_action_controls(phone)
             transition_band = observe_transition_band(phone)
+            transition_hint = classify_transition(transition_band, phase, action_controls)
             blocked = (
-                card_presentation is not None or elemental_tuning is not None
+                phase not in {None, "action_phase"}
+                or card_presentation is not None or elemental_tuning is not None
                 or transition_band is not None
                 or any(control.kind in {"selection_confirm", "switch_confirm"}
                        for control in action_controls)
@@ -296,6 +302,7 @@ class StreamFrameAnalyzer:
                 character_state=character_state,
                 action_controls=action_controls,
                 transition_band=transition_band,
+                transition_hint=transition_hint,
                 opponent_row=opponent_row,
                 phase_score=phase_score,
                 crop=source_crop(frame, presence.viewport, content_bounds), zoom=self.crop_zoom,
@@ -319,5 +326,6 @@ class StreamFrameAnalyzer:
             character_state=character_state,
             action_controls=action_controls,
             transition_band=transition_band,
+            transition_hint=transition_hint,
             opponent_row=opponent_row,
         )

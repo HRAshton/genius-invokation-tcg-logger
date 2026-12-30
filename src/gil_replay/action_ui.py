@@ -19,6 +19,10 @@ from . import phone_widgets as widgets
 ControlState = Literal["active", "inactive", "unknown"]
 TurnHint = Literal["player", "opponent"]
 TransitionBand = Literal["gold", "blue", "muted"]
+TransitionKind = Literal[
+    "turn_announcement", "action_phase_banner", "end_phase_banner",
+    "selection_banner", "unknown_banner",
+]
 _Y, _X = np.indices((41, 41)) - 20
 _RADIUS = np.hypot(_X, _Y)
 _RING = (_RADIUS >= 15) & (_RADIUS <= 19)
@@ -35,6 +39,59 @@ class ActionControl:
     state: ControlState
     region: tuple[float, float, float, float]
     turn_hint: TurnHint | None = None
+
+
+@dataclass(frozen=True)
+class TransitionHint:
+    """An observed announcement, never a completed phase or priority change."""
+
+    kind: TransitionKind
+    band: TransitionBand
+    announced_side: TurnHint | None
+    current_side: TurnHint | None
+    phase_template: str | None
+
+    def as_dict(self) -> dict[str, str | None]:
+        return {
+            "kind": self.kind, "band": self.band,
+            "announced_side": self.announced_side, "current_side": self.current_side,
+            "phase_template": self.phase_template, "scope": "visual_hint",
+        }
+
+
+def classify_transition(
+    band: TransitionBand | None, phase: str | None,
+    controls: tuple[ActionControl, ...],
+) -> TransitionHint | None:
+    """Interpret reviewed band variants without treating a color as a phase.
+
+    Gold and blue turn announcements are calibrated on recorded 2-85
+    and 2-130. The previous hourglass can still be visible. Muted bands
+    are shared by action/selection announcements, so require positive
+    context and abstain when context conflicts or is missing.
+    """
+    if band is None:
+        return None
+    sides = {c.turn_hint for c in controls
+             if c.kind == "turn_indicator" and c.turn_hint is not None}
+    current_side = next(iter(sides)) if len(sides) == 1 else None
+    selection = any(c.kind == "selection_confirm" for c in controls)
+    switching = any(c.kind == "switch_confirm" for c in controls)
+    kind: TransitionKind = "unknown_banner"
+    announced: TurnHint | None = None
+    if not switching:
+        if selection:
+            if band == "muted" and phase not in {"action_phase", "end_phase"}:
+                kind = "selection_banner"
+        elif band == "gold":
+            kind, announced = "turn_announcement", "player"
+        elif band == "blue":
+            kind, announced = "turn_announcement", "opponent"
+        elif phase == "action_phase":
+            kind = "action_phase_banner"
+        elif phase == "end_phase":
+            kind = "end_phase_banner"
+    return TransitionHint(kind, band, announced, current_side, phase)
 
 
 def _region(x: int, y: int, radius: int) -> tuple[float, float, float, float]:

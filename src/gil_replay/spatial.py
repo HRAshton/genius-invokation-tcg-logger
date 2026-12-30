@@ -50,7 +50,7 @@ def source_crop(frame, viewport, content_bounds):
 def frame_elements(canonical, *, phase, details, field_dice, presentation, roster,
                    hand, tuning, banner, crop, zoom, source_size, hand_count=None,
                    phase_score=None, controls=True, character_state=(), action_controls=(),
-                   transition_band=None, opponent_row=None):
+                   transition_band=None, opponent_row=None, transition_hint=None):
     """Project detector regions to source pixels. Regions are not inferred hitboxes."""
     height, width = canonical.shape[:2]
     x0, y0, x1, y1 = crop
@@ -127,6 +127,8 @@ def frame_elements(canonical, *, phase, details, field_dice, presentation, roste
     if transition_band is not None:
         add("transition_band", (150/772, 167/360, 620/772, 193/360),
             identity=transition_band, basis="calibrated_band_appearance")
+        if transition_hint is not None:
+            elements[-1]["transition_hint"] = transition_hint.as_dict()
     for control in action_controls:
         count = len(elements)
         add(control.kind, control.region, slot=control.slot,
