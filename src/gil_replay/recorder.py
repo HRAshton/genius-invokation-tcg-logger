@@ -316,6 +316,13 @@ class MatchRecorder:
         # However, allow replacement when substantially stronger new evidence
         # appears to correct earlier mistaken promotions (avoids early freeze).
         existing_id = self._identified_characters.get(key)
+        if self.trace is not None:
+            self.trace.roster_vote(key, evidence, top_candidate)
+
+        def trace_decision(outcome: str, reason: str, selected: str | None = None) -> None:
+            if self.trace is not None:
+                self.trace.roster_decision(at_ms, key, outcome, reason, selected)
+
         history = self._roster_vote_history.setdefault(key, [])
         history.append(dict(top_candidate))
         del history[:-30]
@@ -323,6 +330,7 @@ class MatchRecorder:
         if existing_id is not None:
             incoming_id = str(top_candidate.get("entity_id"))
             if incoming_id == existing_id:
+                trace_decision("retained", "same_identity", existing_id)
                 return True
             incoming = [
                 candidate
@@ -357,8 +365,10 @@ class MatchRecorder:
                 and incoming_average_score >= existing_average_score
             )
             if not (existing_was_weak and replacement_is_stronger):
+                trace_decision("retained", "replacement_not_supported", existing_id)
                 return True
         if len(recent_history) < 3:
+            trace_decision("deferred", "insufficient_samples")
             return False
 
         voting_history = recent_history
@@ -465,6 +475,7 @@ class MatchRecorder:
                 and sustained_average_score >= 0.20
             )
             if not sustained_consensus:
+                trace_decision("deferred", "consensus_not_established")
                 return False
             best_id = sustained_best_id
             best_count = sustained_best_count
@@ -473,6 +484,7 @@ class MatchRecorder:
             names[best_id] = str(sustained[-1]["name_en"])
             promotion_samples = len(history)
         if self._is_duplicate_side_identity(key[0], key[1], best_id):
+            trace_decision("rejected", "identity_already_bound_to_other_slot", best_id)
             return False
         self._identified_characters[key] = best_id
         # Track promotion metadata for future replacement decisions
@@ -503,6 +515,7 @@ class MatchRecorder:
             confidence=min(0.95, max(0.70, average_confidence)),
             evidence=[evidence],
         )
+        trace_decision("accepted", "temporal_consensus", best_id)
         return True
 
     def _get_opponent_visible_slots(self) -> set[int]:

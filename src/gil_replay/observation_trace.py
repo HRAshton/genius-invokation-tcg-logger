@@ -67,6 +67,7 @@ class TraceWriter:
         self._pending: dict[str, tuple[Any, int]] = {}
         self._decisions: dict[str, tuple[Any, str]] = {}
         self._identifications: dict[tuple[Any, Any], dict[str, Any]] = {}
+        self._roster_votes: dict[tuple[str, int], list[dict[str, Any]]] = {}
         self._last_frame_ms: int | None = None
         self.max_gap_ms = max_gap_ms
         self.write("session_started", start_ms, completeness="from_match_detection")
@@ -278,6 +279,18 @@ class TraceWriter:
         ref = self._sample_ref(at_ms, source)
         self.write("decision", at_ms, source=source, outcome=outcome,
                    evidence=[ref] if ref else [], value=signature[0])
+
+    def roster_vote(self, key: tuple[str, int], evidence: str, candidate: dict[str, Any]) -> None:
+        votes = self._roster_votes.setdefault(key, [])
+        votes.append({"candidate_id": str(candidate.get("entity_id")),
+                      "evidence": self._observations.get(evidence)})
+        del votes[:-30]
+
+    def roster_decision(self, at_ms: int, key: tuple[str, int], outcome: str, reason: str,
+                        selected: str | None = None) -> None:
+        self.write("decision", at_ms, source="character_roster_consensus",
+                   side=key[0], slot=key[1], outcome=outcome, reason=reason,
+                   selected=selected, votes=self._roster_votes.get(key, []))
 
     def ledger_event(self, event: dict[str, Any], before: dict, after: dict) -> None:
         at = event["at_ms"]

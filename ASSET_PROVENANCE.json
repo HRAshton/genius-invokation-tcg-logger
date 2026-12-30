@@ -841,7 +841,7 @@
     },
     {
       "path": "src/gil_replay/phone_enemy.py",
-      "git_blob_sha1": "e1937b23a3d761ec09571efab0f9adda745006dc",
+      "git_blob_sha1": "01f78947d70cf69cb2462611b8f9d6957f581f52",
       "scope": "embedded_reference",
       "provenance": "Source-embedded phone enemy digit and barrier references; exact source not established.",
       "redistribution": "unreviewed",
