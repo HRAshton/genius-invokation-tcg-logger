@@ -16,7 +16,9 @@ nested conditional without modifying any gate. The third increment at
 `c517915c38eb728af65de9c7f5abd97b57016bb4` passed Offline validation
 (run 52639578427). The fourth increment at
 `f915cd5d2cf6840c2da6ddcc670ad3b2d8b050be` passed Offline validation
-(run 52719273592).
+(run 52719273592). The fifth increment at
+`6d5d9150229e749ebbf99fb2e4359e2c9d757cdc` passed Offline validation
+(run 52721475283).
 
 This branch is an **incomplete Batch 1 candidate for local validation**,
 not a completed roadmap or empirical validation report. It preserves
@@ -36,8 +38,8 @@ estimate, explicit fixture gaps and acceptance criteria.
 | CH-01 | HP integration for both three-slot rows in the supported context; both sides' active/standby energy uses catalog-bound 1–3 pip geometry and the existing video energy reader. Opponent geometry is calibrated on existing saved frames; broader layout coverage remains unverified. |
 | CH-02 | Active slot reconciliation and stable positional mapping, including explicit opponent knockout layouts. A stricter opponent-turn path now requires blue/dim controls, adjacent low-motion samples, and complete readable rows on both sides. Actual settled-opponent sequences and other layouts remain unverified. |
 | CH-03 | Absolute observed HP=0 and positive recovery update existing defeated state; no inferred death on missing data. Full real revival sequence required. |
-| CH-04 | The existing video aura reader now supplies positive slot-bound observations on both sides. Debounced evidence is linked to a no-op unresolved observation event, never to a complete aura-set update. Positive elements are deduplicated per slot observation lifetime, not merely against the last icon. Confirmed defeat resets this evidence cache, without asserting removal. Multi-icon completeness and confirmed removal remain open. |
-| CH-05 | Existing Replay v4 absolute state, active-character and unresolved observation events are used, with evidence. Fourth increment CI passed including lint. Current opponent-turn increment requires full validation. |
+| CH-04 | The existing video aura reader now supplies positive slot-bound observations on both sides. Debounced evidence is linked to a no-op unresolved observation event, never to a complete aura-set update. Positive elements are deduplicated per slot observation lifetime, not merely against the last icon. Confirmed defeat resets this evidence cache, without asserting removal. Typed complete-set facts now support temporal confirmation and the existing Replay v4 `auras_set` event, including empty sets and subsequent reappearance. The visual full-strip detector remains open; current readers still emit only positive single icons. |
+| CH-05 | Existing Replay v4 absolute state, active-character and unresolved observation events are used, with evidence. Fifth increment CI passed including lint. Current complete-set contract increment requires full validation. |
 | EQ-01–03, ST-01–03 | Existing enemy shield and equipment-related readers/tests are building blocks; continuous equipment identity, presence, status and counter reconciliation still required. |
 | FLD-01, PNL-01–04 | Existing phone object/field observation and panel classification modules are building blocks; full two-sided Replay integration, identity refinement and counters remain pending. |
 | CMB-01–03, FUS-01–02 | Replay supports combat events, but evidence-backed causal fusion is not implemented by this increment. Absolute HP changes deliberately do not emit damage or healing. |
@@ -110,6 +112,25 @@ mutate the Replay v4 `auras` field. Repeated matching icons are
 deduplicated; disappearance, reapplication of the same element and
 coexisting icons cannot be distinguished with the present evidence.
 Opponent aura deduplication resets on confirmed new battles.
+
+## Complete aura set contract
+
+`CharacterFact(side, slot, "aura_set", tuple(sorted(elements)))` is
+reserved for a positively verified complete visible set. The empty tuple
+means confirmed absence; an omitted fact means unknown. Two adjacent
+identical samples are required. Conflicting full sets or contradictions
+with positive-only icons abstain. Matching positive evidence is
+subsumed by a complete set. Replay uses existing `auras_set` events with
+JSON arrays, and resets the positive-evidence cache to the confirmed set.
+No damage, reaction, or application action is inferred. This contract
+is exercised by synthetic tests only: no production visual adapter yet
+claims completeness, and no uncalibrated region is fabricated.
+
+Need real sequences of a single aura, multiple simultaneous icons on the
+same slot, a verified clear strip after removal, and reappearance of
+the same element on both sides. Include occlusions and transitions.
+The five existing template classes are cryo, hydro, pyro, electro and
+dendro; no additional icon geometry or absence threshold is guessed.
 
 ## Local checks
 
@@ -204,3 +225,11 @@ This increment: four isolated synthetic tests of the copied stability
 class passed locally (motion, gap/duplicate timestamp, blocked/missing
 UI, conflicting/incomplete controls). The repository regression suite
 and lint/type gates were not executable in the local environment.
+
+Complete-set contract increment: copied the exact character tracker blob
+`6f312caf84f47a9ea9a26579cf2ee738962a9c46` into an isolated local Python
+module and verified its Git hash. Five component tests passed: unknown
+versus empty, invalid sets, conflicts, JSON arrays, reset/order. The
+repository-wide regression suite, including the new recorder integration
+test, and Ruff/mypy were not run locally because a checkout is blocked by
+DNS and the lint/type executables are unavailable. CI is required.

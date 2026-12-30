@@ -8,9 +8,10 @@ totaled 18/28. The new opponent-turn path adds one partial item, not a
 verified completion.
 
 **Current estimate:** 18 implemented in the supported layout / 28 (64%);
-19/28 (68%) including the new opponent-turn candidate. Nine items remain
-open, plus empirical validation of the candidate and already implemented
-detectors. Mark an item implemented only in its stated scope. A green CI
+22/28 (79%) including four partial candidates (opponent-turn path and
+three complete-aura contract items). Six items remain open, plus visual
+calibration and empirical validation of the partial and implemented items.
+Partial does not mean the visual requirement is fulfilled. Mark an item implemented only in its stated scope. A green CI
 does not establish full-match accuracy.
 
 | ID | Subtask | Status |
@@ -40,16 +41,16 @@ does not establish full-match accuracy.
 | CH-03c | Real revival sequence | Open |
 | CH-03d | Other PvE slot configurations | Open |
 | CH-04a | Positive elemental icon evidence | Implemented |
-| CH-04b | Multiple simultaneous auras / complete sets | Open |
-| CH-04c | Confirmed aura removal | Open |
-| CH-04d | Reapplication of same aura | Open; dedup reset after confirmed defeat is not reapplication detection |
+| CH-04b | Multiple simultaneous auras / complete sets | Partial: typed full-set reconciliation; visual detector missing |
+| CH-04c | Confirmed aura removal | Partial: confirmed empty/subset state supported; visual absence evidence missing |
+| CH-04d | Reapplication of same aura | Partial: confirmed removal/reappearance sequence supported; real sequence missing |
 
 ## Acceptance gates
 
 - [x] CH-05: existing Replay v4 path for confirmed HP, energy, active
   slots and positive aura evidence; no schema changes.
 - [x] Passive visual observation only.
-- [x] Previous HEAD f915cd5 passed Offline validation (run 52719273592).
+- [x] Previous HEAD 6d5d915 passed Offline validation (run 52721475283).
 - [ ] Current HEAD CI and full repository regression checks.
 - [ ] Annotated full EN/RU matches, including stable opponent turns.
 - [ ] Multiple aura icons, confirmed removal/reapplication, real revival,
@@ -59,4 +60,6 @@ The opponent stability gate is intentionally conservative. It can miss
 rapid actions and blue-turn frames without both dim controls. Thresholds
 are engineering defaults and must be validated empirically. The tests
 include a synthetic composite of existing recorded frames, not a new
-real-game recording. No inferred aura removal or reapplication is emitted.
+real-game recording. No inferred aura removal or reapplication is emitted. The complete-set
+contract is covered by synthetic tests only and does not extend visual
+coverage.
