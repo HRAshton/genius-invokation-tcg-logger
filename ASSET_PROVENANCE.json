@@ -265,7 +265,7 @@
     },
     {
       "path": "src/gil_replay/assets/phone/fixtures/forced-agent-selected.png",
-      "git_blob_sha1": "46eba86d90d6f6aa6635de0604f09643bcaa8127",
+      "git_blob_sha1": "ee2d57382c6a85f3d65c1bb4e4a0cc833508071b",
       "scope": "runtime_asset",
       "provenance": "Phone UI calibration group; THIRD_PARTY_NOTICES.md describes local Gaja calibration fixtures, exact source not established.",
       "redistribution": "unreviewed",
@@ -274,7 +274,7 @@
     },
     {
       "path": "src/gil_replay/assets/phone/fixtures/forced-fatui-panel.png",
-      "git_blob_sha1": "0ea836c0a9dacbc2fc761de65f7e6e871fd4aa26",
+      "git_blob_sha1": "2bcef698359588a8818d75806583d35df5c6b0eb",
       "scope": "runtime_asset",
       "provenance": "Phone UI calibration group; THIRD_PARTY_NOTICES.md describes local Gaja calibration fixtures, exact source not established.",
       "redistribution": "unreviewed",
@@ -1030,7 +1030,7 @@
     },
     {
       "path": "tests/fixtures/encounter/world_prince.png",
-      "git_blob_sha1": "bb3722272472b3b82c8a6971c3453293f505b41c",
+      "git_blob_sha1": "a91a160e3b996ecbd6728f157077a03ef18ceedc",
       "scope": "test_fixture",
       "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
       "redistribution": "unreviewed",
@@ -1156,7 +1156,7 @@
     },
     {
       "path": "tests/fixtures/migration/victory20.png",
-      "git_blob_sha1": "e4e9642bdc273eab5470187dcd26ae3d89a8c4ac",
+      "git_blob_sha1": "776f677f3e2539e1171a60675b593409acae9073",
       "scope": "test_fixture",
       "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
       "redistribution": "unreviewed",
@@ -1363,7 +1363,7 @@
     },
     {
       "path": "tests/fixtures/phone-fischl.png",
-      "git_blob_sha1": "80c1cd5c43fd05ad1241430c08e64c2b4f00e7fd",
+      "git_blob_sha1": "3625680a46c38e9b92d84adc8b5a84f646498cc5",
       "scope": "test_fixture",
       "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
       "redistribution": "unreviewed",
@@ -1453,7 +1453,7 @@
     },
     {
       "path": "tests/fixtures/video_actions/2-100.png",
-      "git_blob_sha1": "3c0e6f375fee9daf29ff8ccea8ac5763200f08ad",
+      "git_blob_sha1": "2f38805a5167804f485380d88b77082f36d4235d",
       "scope": "test_fixture",
       "provenance": "Tracked recognition reference or test fixture; exact original source not established.",
       "redistribution": "unreviewed",
