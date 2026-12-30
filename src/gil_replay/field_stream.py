@@ -59,7 +59,8 @@ def observe_field_sequence(frames, **geometry):
     if len(frames) < 2 or not all(w.valid(frame) for frame in frames):
         return dict(schema="gil.field.v2", verified=False,
                     unknown={"frames": "insufficient_or_invalid"})
-    result = observe_field(frames[-1], **geometry)
+    # Spatial evidence must reflect the final, corroborated facts below.
+    result = observe_field(frames[-1], **{**geometry, "include_spatial": False})
     result["dice"] = observe_phone_dice_sequence(frames)
     from .phone_enemy import observe_sequence
     result["enemy"] = observe_sequence(frames)
@@ -97,6 +98,9 @@ def observe_field_sequence(frames, **geometry):
     result["verified"] = bool(bound and result.get("active_slot") is not None and
                               result["dice"]["verified"])
     result["verified_scope"] = ["roster", "active", "dice"] if result["verified"] else []
+    if geometry.get("include_spatial", False):
+        from .spatial import phone_field_elements
+        result["spatial"] = phone_field_elements(result, centers)
     return result
 
 def transition(before,after):

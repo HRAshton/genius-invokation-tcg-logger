@@ -280,7 +280,8 @@ class MatchRecorder:
         if trace_level != "normal":
             self.trace_path = output_directory / f"{self.match_id}.trace.ndjson"
             self._trace_stream = self.trace_path.open("x", encoding="utf-8")
-            self.trace = TraceWriter(self._trace_stream, self.match_id, boundary.at_ms, gap)
+            self.trace = TraceWriter(self._trace_stream, self.match_id, boundary.at_ms, gap,
+                                     side_by_actor={observer_id: "player", opponent_id: "opponent"})
             self._trace_state = deepcopy(self.writer.state)
         event = self.writer.append(
             at_ms=boundary.at_ms,
@@ -1653,8 +1654,9 @@ class MatchRecorder:
         opponent_keys = [key for key in self._identified_characters if key[0] == "opponent"]
         for key in opponent_keys:
             self._identified_characters.pop(key, None)
-            self._roster_vote_history.pop(key, None)
             self._identified_character_promotion_metadata.pop(key, None)
+        self._roster_vote_history = {key: value for key, value in self._roster_vote_history.items()
+                                     if key[0] != "opponent"}
         self._opponent_slot_visibility_observations = {0: 0, 1: 0, 2: 0}
         self._roster_unresolved_logged = False
         self._last_roster_observation_ms = -10_000

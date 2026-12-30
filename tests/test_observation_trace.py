@@ -25,6 +25,29 @@ def frame(at, panel=None, phase="action_phase", facts=()):
 
 
 class TraceTests(unittest.TestCase):
+    def test_roster_reset_clears_only_affected_identity_and_votes(self):
+        stream = io.StringIO()
+        trace = TraceWriter(stream, "m", side_by_actor={"us": "player", "them": "opponent"})
+
+        def identify(seq, actor, identity):
+            trace.ledger_event(dict(seq=seq, at_ms=seq * 100, kind="character_identified",
+                                    actor=actor, evidence=[],
+                                    payload=dict(slot=0, character_id=identity)), {}, {})
+
+        identify(0, "us", "a")
+        identify(1, "them", "b")
+        trace.roster_vote(("player", 0), "p", {"entity_id": "a"})
+        trace.roster_vote(("opponent", 0), "o", {"entity_id": "b"})
+        trace.roster_vote(("opponent", 1), "q", {"entity_id": "c"})
+        trace.ledger_event(dict(seq=2, at_ms=200, kind="character_roster_reset", actor="them",
+                                evidence=[], payload={}), {}, {})
+        self.assertEqual(set(trace._roster_votes), {("player", 0)})
+        identify(3, "them", "d")
+        identify(4, "us", "e")
+        records = [json.loads(line) for line in stream.getvalue().splitlines()]
+        revisions = [r for r in records if r["kind"] == "event_revision"]
+        self.assertEqual([r["event_id"] for r in revisions], ["m/event-0"])
+
     def test_event_context_links_only_persisted_observations(self):
         stream = io.StringIO()
         trace = TraceWriter(stream, "m")

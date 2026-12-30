@@ -7,9 +7,31 @@ from PIL import Image
 
 from gil_replay.field_stream import observe_field_sequence
 from gil_replay.phone_enemy import observe_sequence
+from gil_replay.spatial import phone_field_elements
 
 
 class FieldSequenceTests(unittest.TestCase):
+    def test_spatial_uses_corroborated_facts(self):
+        frame = np.zeros((360, 772, 3), dtype=np.uint8)
+
+        def last_frame(_frame, *, include_spatial=False, **_geometry):
+            field = dict(schema="gil.field.v2", verified=True, roster=["a", "b", "c"],
+                         active_slot=0, active_id="a", status=None, unknown={},
+                         dice=dict(verified=True, slots=["pyro"]), enemy={})
+            if include_spatial:
+                field["spatial"] = phone_field_elements(field, (307, 386, 465))
+            return field
+
+        with (patch("gil_replay.field_stream.observe_field", side_effect=last_frame),
+              patch("gil_replay.field_stream.observe_phone_dice_sequence",
+                    return_value=dict(verified=False, slots=["?"])),
+              patch("gil_replay.phone_enemy.observe_sequence", return_value={}),
+              patch("gil_replay.field_stream.observe_active_slot", side_effect=[{"slot": 0}] * 2),
+              patch("gil_replay.field_stream.s.match_roster_art", side_effect=[True, False])):
+            result = observe_field_sequence([frame, frame], include_spatial=True)
+        self.assertFalse(result["verified"])
+        self.assertEqual(result["spatial"]["elements"], [])
+
     def test_enemy_hp_disagreement_is_unknown_per_slot(self):
         a = dict(foe=[10, 11], count=2, living_slots=[0, 1], enemy_target=0,
                  barriers=[None, None])

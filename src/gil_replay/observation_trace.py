@@ -55,7 +55,8 @@ def state_diff(before: Any, after: Any, path: tuple[str, ...] = ()) -> Iterable[
 class TraceWriter:
     """Stream records with stable IDs and bounded frame/UI bookkeeping."""
 
-    def __init__(self, stream: TextIO, match_id: str, start_ms: int = 0, max_gap_ms: int = 750):
+    def __init__(self, stream: TextIO, match_id: str, start_ms: int = 0, max_gap_ms: int = 750,
+                 *, side_by_actor: dict[str, str] | None = None):
         self.stream = stream
         self.match_id = match_id
         self.seq = 0
@@ -68,6 +69,7 @@ class TraceWriter:
         self._decisions: dict[str, tuple[Any, str]] = {}
         self._identifications: dict[tuple[Any, Any], dict[str, Any]] = {}
         self._roster_votes: dict[tuple[str, int], list[dict[str, Any]]] = {}
+        self._side_by_actor = dict(side_by_actor or {"player": "player", "opponent": "opponent"})
         self._last_frame_ms: int | None = None
         self.max_gap_ms = max_gap_ms
         self.write("session_started", start_ms, completeness="from_match_detection")
@@ -304,6 +306,14 @@ class TraceWriter:
                    evidence=[self._observations.get(ref, ref) for ref in event["evidence"]],
                    context_refs=context_refs, event_kind=event["kind"])
         self.write("game_event", at, event_id=event_id, event=event)
+        if event["kind"] == "character_roster_reset":
+            actor = event.get("actor")
+            self._identifications = {key: value for key, value in self._identifications.items()
+                                     if key[0] != actor}
+            side = self._side_by_actor.get(actor) if actor is not None else None
+            if side is not None:
+                self._roster_votes = {key: value for key, value in self._roster_votes.items()
+                                      if key[0] != side}
         if event["kind"] == "character_identified":
             key = (event.get("actor"), event["payload"].get("slot"))
             prior = self._identifications.get(key)
