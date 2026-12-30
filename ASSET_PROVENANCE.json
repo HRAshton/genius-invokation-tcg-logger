@@ -841,9 +841,18 @@
     },
     {
       "path": "src/gil_replay/phone_enemy.py",
-      "git_blob_sha1": "01f78947d70cf69cb2462611b8f9d6957f581f52",
+      "git_blob_sha1": "e937f663cabb61410e32981c2b5c1f3e49cc0031",
       "scope": "embedded_reference",
       "provenance": "Source-embedded phone enemy digit and barrier references; exact source not established.",
+      "redistribution": "unreviewed",
+      "rights_evidence": null,
+      "privacy_review": "unreviewed"
+    },
+    {
+      "path": "tests/fixtures/phone-forced-two-ko.png",
+      "git_blob_sha1": "cc2fb616bd8825d8459001224c407b2de641e46e",
+      "scope": "test_fixture",
+      "provenance": "Imported from live observation consensus commit 2d62b05; visible player labels masked. Rights require review.",
       "redistribution": "unreviewed",
       "rights_evidence": null,
       "privacy_review": "unreviewed"

@@ -1,0 +1,35 @@
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+import numpy as np
+from PIL import Image
+
+from gil_replay.field_stream import observe_field_sequence
+from gil_replay.phone_enemy import observe_sequence
+
+
+class FieldSequenceTests(unittest.TestCase):
+    def test_enemy_hp_disagreement_is_unknown_per_slot(self):
+        a = dict(foe=[10, 11], count=2, living_slots=[0, 1], enemy_target=0,
+                 barriers=[None, None])
+        b = dict(a, foe=[12, 11], enemy_target=1)
+        with patch("gil_replay.phone_enemy.observe", side_effect=[a, b]):
+            result = observe_sequence([object(), object()])
+        self.assertEqual(result["foe"], [None, 11])
+        self.assertIsNone(result["enemy_target"])
+
+    def test_enemy_slot_change_does_not_mix_hp(self):
+        a = dict(foe=[10, 11], count=2, living_slots=[0, 1])
+        b = dict(a, living_slots=[1, 2])
+        with patch("gil_replay.phone_enemy.observe", side_effect=[a, b]):
+            self.assertIsNone(observe_sequence([object(), object()])["count"])
+
+    def test_recorded_enemy_agreement(self):
+        path = Path(__file__).parent / "fixtures" / "phone-forced-two-ko.png"
+        frame = np.asarray(Image.open(path).convert("RGB"))
+        self.assertEqual(observe_sequence([frame, frame])["foe"], [10, 11])
+
+    def test_single_frame_is_not_sequence_evidence(self):
+        frame = np.zeros((360, 772, 3), dtype=np.uint8)
+        self.assertFalse(observe_field_sequence([frame])["verified"])

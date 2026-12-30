@@ -14,6 +14,35 @@ import numpy as np
 from .digit_reader import match_digit, match_digit_variants
 from .visual_preprocessing import FrameFeatures, features, roi_quality
 
+
+def observe_sequence(frames):
+    """Combine independent enemy readings without guessing changing HP.
+
+    A changed layout or living-slot mapping makes positional HP incomparable.
+    Keep those readings unknown until the next stable observation.
+    """
+    rows = [observe(frame) for frame in frames]
+    unknown: dict[str, Any] = dict(foe=[], enemy_target=None, count=None, barriers=[])
+    if len(rows) < 2:
+        return unknown
+    last = rows[-1]
+    if any((r.get("count"), r.get("living_slots"), r.get("layout")) !=
+           (last.get("count"), last.get("living_slots"), last.get("layout")) for r in rows):
+        return unknown
+    if last.get("count") is None or not last.get("foe"):
+        return unknown
+    result = dict(last)
+    for key in ("foe", "barriers"):
+        values = [r.get(key) or [] for r in rows]
+        if any(len(v) != len(values[-1]) for v in values):
+            result[key] = [None] * len(values[-1])
+        else:
+            result[key] = [v[0] if all(x == v[0] for x in v) else None
+                           for v in zip(*values, strict=False)]
+    targets = [r.get("enemy_target") for r in rows]
+    result["enemy_target"] = targets[0] if all(t == targets[0] for t in targets) else None
+    return result
+
 DIGITS = [[6,"iVBORw0KGgoAAAANSUhEUgAAAA0AAAARCAAAAAAjlHlAAAAA+UlEQVQIHQHuABH/AYwGBvYLBuv1Ah9D/8oBj/4DAQXr/gv5/z4l+gGaAfzi5yHSMQf9DDwSAbD9uB9X6ZYqDAQJESYBvLEdZr2wJw8DAREd/wGh5m25oxUVHQcCDC78AXpbIJwRAPDXIB8hJfABbYr+qfcTTt6TTC0M8AGVZ+CHU7VkKpIWQQL3AZBr35Zp0ftZrd5LCvwBaozrjFi3UC2ZHx4M+AF7MEmv7QxY2Z5WEA/dAbrHCzgAAN3UPBQLBsUB4v/00OsGM/4BAwji4QHzAfn3Ag717wIG49gFAeMU+/wCCPvw/e/S+s8B2QENDgQA+OPp6OrM0C6GaVKLs2Q6AAAAAElFTkSuQmCC"],[3,"iVBORw0KGgoAAAANSUhEUgAAAA0AAAARCAAAAAAjlHlAAAAA+UlEQVQIHQHuABH/AYgFB/X1/vr/BCZE/9EBhf0E/vMHAfr/BUIm+gF87ewpDunmFgv/E0ETAWgKZA3kIOSdCA8IHDABVnAJkgYRdtuUJQUdCgFTYb/8GdGCDIEg/h4IAXL16Br8GHK5vyf/FhEBhv7WSTEa6YoNJAUPEAGF9evlAkJm6IQwFAYNAV9OvwUZ0YAbgSITAgsBW5mpzRPighN1PgcFAwFmPk202Eoys69SAwrrAZLGOykB/szmMxIFAtIBrvDw3f8CLRcCBAng7gG7+vgC/gEJ/gQF7uIRAa8Q/f36AQgD/uznCdYBv+sICf//Affu9PnV2eYQZEjcT0AHAAAAAElFTkSuQmCC"],[2,"iVBORw0KGgoAAAANSUhEUgAAAA0AAAARCAAAAAAjlHlAAAAA+UlEQVQIHQHuABH/AYMKDvfr/PsCCCVC+acBiv8F+/r+/PoBCUkd9AGF+P/y7QQZBf0AGEYMAX3n90YbAMnZEw0FJDMBavR39bcMY82bJwUXGgFdSU9yDeVoOHIPChoOAU5lDZI31l0/cREMEhgBcO0ADggNbN6TLwQPFgGM+vPrKGDUqRgSCQkRAZXn6VUpneAdEgYTAg4BjNpvHYj8EfvoLRj/DQF3NFLxoPwBDsojKgQDAVZ2GQD8/wH/hzMYCecBe+UAAQD/Af8ERBP81AG69vkDAv4J/gAHBN36AbYI+P7+/goCAv3l8f4BtPsMBP39Bv/26ff0sRjMY2OV7otKAAAAAElFTkSuQmCC"],[4,"iVBORw0KGgoAAAANSUhEUgAAAA0AAAARCAAAAAAjlHlAAAAA+UlEQVQIHQHuABH/AYUGB/r2+fz8BRpBDeIBhfwGAfz8APj/By81/QF++wj56iD25BsCCD8bAXkCB+UVbOKLLP8DHSUBdwjy/0pC24EuAP4XDgF8AONQ3XDcgy4A+xgQAYLnJwjHnN2FLgIAEhMBdQFAnAue3YUvBAUODwFhX+PUEHTnmxLrIAwOAYJz+PwDEP/w/4UlFwwBYRgBABRt6JYCBCcKCQGE/P7185fahC0jBgX7AaIDAezQTNgFKP8EAt8Brvr//t3qGiUIAgjv4QG6/vYB/wEGAAUB9d8LAawP/v39AAYCAfHoAOcBx+cBB/4AAfv17/rX2Hw7ZFq79APQAAAAAElFTkSuQmCC"],[1,"iVBORw0KGgoAAAANSUhEUgAAAA0AAAARCAAAAAAjlHlAAAAA+UlEQVQIHQHuABH/AYIKDvfr/PsBCSZB+aYBiAAF+/r+/fkBCUoc9AGD+QcE9ej9HfsAGEcLAXv7APP7Kc0p//sFJDQBdvADRzr+eiQD+gEXGgF72xM6V+96JgL/+RoOAYH/9uCb+HsnAwD6ExgBhgD+05r3fCkCAf8QFgGK+v7Vmvd8KwMBCAoQAZP4+tKa93woAgYUAg4BnPn3zJn4fCoJDgn+DgGf//bEmfV9PwkI/QMDAaAF972Ty6hNCAD9CuYBqf3/xhbiOxYA/gj91AG49/nwBA8I/wAIBNz6AbUI+P7+/wkCAv7k8f8BsvsNBfz+BQD26Pf0r7uZb1d5rqr9AAAAAElFTkSuQmCC"]]
 BARRIERS = [[1,"iVBORw0KGgoAAAANSUhEUgAAABEAAAARCAAAAAAeBhgmAAABB0lEQVQYGQXBPU8CQRAA0JnbW5ZDlBAKKyujhb2/3B9g1ELBAhMLTIwWRASFO+Hu9vZrdsf3cNYtFDoseqZxgQxGfHJLQDgeYCpLaz0Q3tOWxkUGQYD7OrgQ8M7t1CRnOpxIMt+lt3gbNsMJYOhUwXb1Zzt8NJUaJ0qUlNqvrK/xmSkqrXOAVDS/hhqcSw5ct1KRLdqtDRbniLxnEp5zuWt6PwlfMu1tlgsP0vZH7TThq1i3zEe9xHovz93U4CKu6xizvrI7Ey/VzOC7c13QdcqC8+Zq+BDwIwC6UhN7X9XXoxuFnwnBlkYOyFVvZ2F1gUtINtMkhuD1RqdTgesUPUQUgYEBooB/C765Sz5XL94AAAAASUVORK5CYII="],[2,"iVBORw0KGgoAAAANSUhEUgAAABEAAAARCAAAAAAeBhgmAAABCElEQVQYGRXBS0vDQBQG0PtN86itKRhRwYWCCxHB/79RKBSr4KILUXBRtA8laTWkSZPO686o52AsXoks+gkVdcviuMTIfe7EXhIJYatMaaExNGWVDkKnKPZquXIGd7xSZ7HgMtwnLj9ki1u800kitBRxxHmuGgz9XB0N2MH7GNm3UngwM5WkGsJGDnltFB7tUnZT9hHpjs22hvBEedXrhWRcIHSi1AsmVOUxupH3kKdmcTnCM20KrYNBgKY4X7nre7y5bdXoXSfyTUUHF/UYU4aXm7Vl4k16M5lazLUI5E9L7Fx1dTjTX8is96apw16wW/c9iwXWni1bGwiQkswBUJBj5/8Qgf79Ak/LrOzHZgEUAAAAAElFTkSuQmCC"]]
 CLEAR = ["iVBORw0KGgoAAAANSUhEUgAAABEAAAARCAAAAAAeBhgmAAABMElEQVQYGQXBXUvCUBgA4PNubnPTbVkTLcgo+iCKon/Vj/Gmn9BFd0V0ERXSRRF0YWHI1BQ/ygyMycwdd9rHOTs9DwyjciZI9IMwW/fSolgj8EHrMm6UNAbJZEfq3PrQh6pOeMxSDFnA7no+dNCljPKiJkCUmnr2jwLv3qm0lVuTnAIa/TYxY9CgV+6htUjb26o/qcWxB3Zst/aW2DBIlzSn5+E51JPBy76hJ41dhbjfY+zDW+rz5ihTELAOLmnP5gHUsq3Kes40BT6fhl1MInjVz/vGphELVKbd2V+AoMo71wuWZIUSccbYoCY8BwWMHwYJRbLjmwZH8OSurtgnDlJ4EKolhDjch3k6fawox+rFqKgikcDZRvQl+koxixKAKLGaUF5O+1zREEcCaAJTxH9+V52ZPXc1EQAAAABJRU5ErkJggg==","iVBORw0KGgoAAAANSUhEUgAAABEAAAARCAAAAAAeBhgmAAABMklEQVQYGQXByU7CQBgA4PmHUkQpbWlZJEiVmIjBow/mg3g38cSBq5p48oCYEFckuBKCiWwBq1IWu9AWOozfB03+wIy5ofC+vza2OX3+DQ2+ION3nENL7g3lnIcG1PnKIjIywh5e+FaFwZkOr0JxsunOfQHwWLJSfzLgWTwkclqMAcB42tZGGGrCkR3fXg9OnA2v99PyXKhGLl/2Qkp3iuLpvtYhU3gUPy+yQWUymqdFdfZhGnAvD0531lJ+042Rnt3SLbiTjTyfZSUM9M/6Ug0LbhL3JS4jYh7MGWoatgPXwlWZ51JRDETv/iJCoMygcx51qYgNRzUkFkHJS8jD4zYFSmeuFEYIilZcGhQqUQVpnYACCMGJFFKJNtza9ZvVFs4kbyGfZPqU4ThKGR+LFtzyH22Vk24UstAJAAAAAElFTkSuQmCC"]

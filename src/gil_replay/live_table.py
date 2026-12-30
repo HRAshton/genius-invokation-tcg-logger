@@ -44,10 +44,12 @@ def observe_phone_dice(frame: np.ndarray) -> dict[str, Any]:
     """Return visible dice and abstain when a populated slot has unclear color."""
     if frame.shape != (360, 772, 3) or frame.dtype != np.uint8:
         return {"faces": [], "total": None, "verified": False, "reason": "layout_unknown"}
-    hsv = np.asarray(Image.fromarray(frame, "RGB").convert("HSV"))
+    # Only the dice column is used. Converting the full board on every
+    # video frame wastes work and can dominate a live logger's CPU budget.
+    hsv = np.asarray(Image.fromarray(frame[:, 715:725], "RGB").convert("HSV"))
     slots = []
     for y in PHONE_DICE_Y:
-        hue, sat, val = np.median(hsv[y - 5:y + 5, 715:725], axis=(0, 1))
+        hue, sat, val = np.median(hsv[y - 5:y + 5], axis=(0, 1))
         face = _face(float(hue), float(sat), float(val))
         # Pale Cryo and saturated Anemo overlap in hue on the phone.
         color = frame[y-4:y+2,716:724].mean((0,1))
@@ -56,12 +58,32 @@ def observe_phone_dice(frame: np.ndarray) -> dict[str, Any]:
         elif (np.linalg.norm(color - (76,182,160)) <= 21 or
               (np.linalg.norm(color - (76,182,160)) <= 30 and np.std(color - (76,182,160)) <= 7)):
             face = "anemo"
-        slots.append(face)
+        # A bright unclassified icon is occupied but unreadable. Treating it
+        # as empty can silently shorten a contiguous dice pool.
+        slots.append("?" if face is None and val >= 145 else face)
     present = [face for face in slots if face is not None]
     contiguous = slots == present + [None] * (len(slots) - len(present))
-    return {"faces": present if contiguous else [], "total": len(present) if contiguous else None,
-            "verified": contiguous and bool(present), "slots": slots,
-            "counts": dict(Counter(present)) if contiguous else {}}
+    verified = contiguous and bool(present) and "?" not in present
+    return {"faces": present if verified else [], "total": len(present) if verified else None,
+            "verified": verified, "slots": slots,
+            "counts": dict(Counter(present)) if verified else {}}
+
+
+def observe_phone_dice_sequence(frames: Sequence[np.ndarray]) -> dict[str, Any]:
+    """Require agreement across frames before reporting a dice pool.
+
+    Slot order matters for rerolls. Disagreement stays unknown even when
+    two different readings have the same elemental counts.
+    """
+    readings = [observe_phone_dice(frame) for frame in frames]
+    if len(readings) < 2:
+        return dict(faces=[], total=None, verified=False, reason="insufficient_frames")
+    slots = [values[0] if all(v == values[0] for v in values) else "?"
+             for values in zip(*(r.get("slots", []) for r in readings), strict=False)]
+    if (all(r.get("verified") for r in readings) and slots and "?" not in slots):
+        return dict(readings[-1], slots=slots)
+    return dict(faces=[], total=None, verified=False, slots=slots, counts={},
+                reason="unstable_or_unverified")
 
 
 def observe_active_slot(frame: np.ndarray, centers: Sequence[int], *, top_y: int = 197) -> dict[str, Any]:
