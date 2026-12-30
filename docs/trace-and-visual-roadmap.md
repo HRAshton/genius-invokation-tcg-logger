@@ -135,3 +135,11 @@ must be disjoint. The report includes per-episode outcomes, false positives,
 unknowns, latency and input hashes. Use genuinely separate recordings for
 evaluation. The available review video is a fixture slideshow and cannot
 establish independent game accuracy.
+
+Character item `shield` and `uses` regions may opt into digit recognition
+using `digits` instead of `references`. Supply `templates` mapping each
+digit 0–9 to a list of local RGB crops of the region size, plus `threshold`
+(grayscale intensity), `bright` (foreground polarity), `min_score` and
+`min_margin`. Each template must contain one isolated digit. The caller
+remains responsible for calibrating the region and validating the thresholds.
+The existing reference mode remains the default.
