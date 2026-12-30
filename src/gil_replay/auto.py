@@ -6,6 +6,7 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
+from .calibration import CalibrationProfiles
 from .stream import run_stream_logger
 
 
@@ -26,6 +27,7 @@ def build_auto_bundle(
     match_id: str | None = None,
     fps: float = 4.0,
     catalog: Any | None = None,
+    profiles: CalibrationProfiles | None = None,
 ) -> dict[str, Any]:
     """Analyze a recording with the same canonical pipeline as ``stream``."""
     resolved_video = video.resolve()
@@ -41,6 +43,7 @@ def build_auto_bundle(
             catalog=catalog,
             proof_reports=False,
             match_id=resolved_match_id,
+            **(profiles.stream_kwargs() if profiles else {}),
         )
         matches = [Path(value) for value in summary["matches"]]
         if len(matches) != 1:

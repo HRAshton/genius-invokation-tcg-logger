@@ -314,7 +314,8 @@ class StreamFrameAnalyzer:
             if self.observation_profile and self.observation_profile.panels and not tall_layout:
                 phone = cv2.resize(canonical, (772, 360), interpolation=cv2.INTER_AREA)
                 extended = observe_extended(phone, (), board_verified=False,
-                                            profile=self.observation_profile)
+                                            profile=self.observation_profile,
+                                            matcher=self.visual_matcher)
                 character_state = extended.characters
         # Do not apply fixed three-slot identity candidates to a row whose
         # visible positions have not been bound to persistent slots.

@@ -13,6 +13,7 @@ from PIL import Image
 from .atomic_files import atomic_write_bytes
 from .auto import build_auto_bundle
 from .benchmark import run_benchmark
+from .calibration import load_calibration_profiles
 from .canonical import strict_json_loads
 from .catalog import (
     DEFAULT_CATALOG_CACHE_DIR,
@@ -99,6 +100,11 @@ def _read_json_source(source: str) -> dict | list:
 
 
 def auto_log_video(args: argparse.Namespace) -> int:
+    try:
+        profiles = _calibration_from_args(args)
+    except (OSError, ValueError) as error:
+        print(f"Invalid observation profile: {error}", file=sys.stderr)
+        return 2
     catalog = (
         resolve_default_catalog()
         if not args.catalog
@@ -111,6 +117,7 @@ def auto_log_video(args: argparse.Namespace) -> int:
         match_id=args.match_id,
         fps=args.analysis_fps,
         catalog=catalog,
+        profiles=profiles,
     )
     verification = verify_bundle(bundle)
     if not verification["valid"]:
@@ -149,6 +156,7 @@ def benchmark_command(args: argparse.Namespace) -> int:
         report = run_benchmark(
             Path(args.annotations), Path(args.sources), Path(args.catalog), Path(args.out),
             fps=args.analysis_fps, policy_path=Path(args.policy) if args.policy else None,
+            profiles=_calibration_from_args(args),
         )
     except (OSError, ValueError, RuntimeError) as error:
         print(str(error), file=sys.stderr)
@@ -205,18 +213,22 @@ def verify_proof(args: argparse.Namespace) -> int:
     return 0 if result["valid"] else 1
 
 
+def _calibration_from_args(args: argparse.Namespace):
+    return load_calibration_profiles(item=args.item_profile, observation=args.observation_profile,
+                                     aura=args.aura_profile, combat=args.combat_profile)
+
+
+def _add_calibration_arguments(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--item-profile", type=Path, help="Local character item calibration")
+    parser.add_argument("--observation-profile", type=Path, help="Local field and panel calibration")
+    parser.add_argument("--aura-profile", type=Path, help="Local complete aura-strip calibration")
+    parser.add_argument("--combat-profile", type=Path, help="Local combat indicator calibration")
+
+
 def stream_log(args: argparse.Namespace) -> int:
-    from .aura_profile import load_aura_profile
-    from .character_item_profile import load_item_profile
-    from .combat_cue_profile import load_combat_cue_profile
-    from .observation_profile import load_observation_profile
 
     try:
-        items = load_item_profile(args.item_profile) if args.item_profile else ()
-        observation = (load_observation_profile(args.observation_profile)
-                       if args.observation_profile else None)
-        auras = load_aura_profile(args.aura_profile) if args.aura_profile else None
-        cues = load_combat_cue_profile(args.combat_profile) if args.combat_profile else ()
+        profiles = _calibration_from_args(args)
     except (OSError, ValueError) as error:
         print(f"Invalid observation profile: {error}", file=sys.stderr)
         return 2
@@ -236,10 +248,7 @@ def stream_log(args: argparse.Namespace) -> int:
         catalog=catalog,
         proof_reports=not args.no_proof_report,
         spatial_log=args.spatial_log,
-        item_zones=items,
-        observation_profile=observation,
-        aura_profiles=auras,
-        combat_cues=cues,
+        **(profiles.stream_kwargs() if profiles else {}),
         boundary_config=BoundaryConfig(
             enter_score=args.enter_score,
             exit_score=args.exit_score,
@@ -480,6 +489,7 @@ def build_parser() -> argparse.ArgumentParser:
     auto_parser.add_argument(
         "--catalog", help="Optional validated *.catalog.json pinned into the log"
     )
+    _add_calibration_arguments(auto_parser)
     auto_parser.set_defaults(handler=auto_log_video)
 
     stream_parser = subparsers.add_parser(
@@ -508,14 +518,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     stream_parser.add_argument("--spatial-log", action="store_true",
                                help="Write per-frame spatial evidence and ledger links")
-    stream_parser.add_argument("--item-profile", type=Path,
-                               help="Local calibrated character equipment/status profile")
-    stream_parser.add_argument("--observation-profile", type=Path,
-                               help="Local calibrated field and detail-panel profile")
-    stream_parser.add_argument("--aura-profile", type=Path,
-                               help="Local calibrated complete aura-strip profile")
-    stream_parser.add_argument("--combat-profile", type=Path,
-                               help="Local calibrated combat indicator profile")
+    _add_calibration_arguments(stream_parser)
     stream_parser.add_argument("--inactivity-timeout", type=float,
                                help="Seconds without a decoded frame; 0 disables (live default: 30)")
     stream_parser.add_argument("--enter-score", type=float, default=0.65)
@@ -555,6 +558,7 @@ def build_parser() -> argparse.ArgumentParser:
     benchmark_parser.add_argument("--out", required=True, help="New benchmark output directory")
     benchmark_parser.add_argument("--analysis-fps", type=float, default=4.0)
     benchmark_parser.add_argument("--policy", help="Versioned metric acceptance policy JSON")
+    _add_calibration_arguments(benchmark_parser)
     benchmark_parser.set_defaults(handler=benchmark_command)
 
     runtime_parser = subparsers.add_parser(

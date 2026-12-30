@@ -12,6 +12,7 @@ from typing import Any
 from . import __version__
 from .atomic_files import atomic_write_bytes
 from .auto import build_auto_bundle
+from .calibration import CalibrationProfiles
 from .catalog import CardCatalog
 from .evaluation import (
     EvaluationError,
@@ -108,6 +109,7 @@ def run_benchmark(
     *,
     fps: float = 4.0,
     policy_path: Path | None = None,
+    profiles: CalibrationProfiles | None = None,
 ) -> dict[str, Any]:
     if not math.isfinite(fps) or fps <= 0:
         raise EvaluationError("Benchmark fps must be finite and positive")
@@ -180,6 +182,7 @@ def run_benchmark(
                 video, observer_id=fixture.get("observer_id", "player"),
                 opponent_id=fixture.get("opponent_id", "opponent"),
                 match_id=f"benchmark-{index:04d}", fps=fps, catalog=catalog,
+                profiles=profiles,
             )
             verification = verify_bundle(bundle)
             if not verification["valid"]:
@@ -204,6 +207,7 @@ def run_benchmark(
         "inputs": {
             "annotations_sha256": annotations_hash,
             "policy_sha256": policy_hash,
+            "calibration_sha256": profiles.fingerprint() if profiles else None,
             "catalog_sha256": catalog_hash,
             "visual_index_sha256": index_hash,
             "catalog": catalog.summary(),

@@ -40,6 +40,11 @@ these paths. Reports contain per-kind and per-video counts. Optional policy
 `max_unknown_rate` and `min_expected`. Undefined metrics fail a requested
 gate. Thresholds must be agreed after collecting a representative baseline.
 
+The `benchmark` and `auto-log` commands accept the same `--item-profile`,
+`--observation-profile`, `--aura-profile` and `--combat-profile` options as
+`stream`. Benchmark reports include `inputs.calibration_sha256` when profiles
+are supplied. The hash covers loaded calibration values and reference pixels.
+
 ## Measured baseline
 
 Windows, Python 3.12, four analysis frames per second, proof reports off.
