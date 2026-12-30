@@ -12,7 +12,9 @@ passed Offline validation (run 52634811707).
 The second increment at `b7fb2d15632428c5d5638637956d37cd18ae3237`
 passed all six test jobs, distribution and mypy, but Ruff failed with
 SIM102 in the recorder (run 52638156047). This increment fixes the
-nested conditional without modifying any gate.
+nested conditional without modifying any gate. The third increment at
+`c517915c38eb728af65de9c7f5abd97b57016bb4` passed Offline validation
+(run 52639578427).
 
 This branch is an **incomplete Batch 1 candidate for local validation**,
 not a completed roadmap or empirical validation report. It preserves
@@ -25,18 +27,31 @@ Replay v4 and the existing CI configuration. It performs no game input.
 | OBS-01, OBS-02 | Existing template, geometry and Catalog recognition; reuse phone widget HP glyphs and enemy recognition. Broader localization/layout coverage unverified. |
 | OBS-03, OBS-04 | Partial: stream samples the calibrated field and links changed state to timestamped ledger observations and optional proof frames. Character HP, energy, active and aura evidence now carries calibrated sample-window envelopes and spatial links matching side, slot, field and value. No continuous coverage during all phases or detail panels yet. |
 | OBS-05–07 | New temporal confirmation, per-field abstention, no duplicate unchanged state, no combat cause attribution. Needs real sequence validation. |
-| UI-01–03 | Existing phase templates, language-neutral fallback, phone controls and numeric glyph readers; incomplete language-independent button state and phase matrix. |
+| UI-01–03 | New text-independent gold/blue hourglass and paired skill-button appearance observations in FrameAnalysis and optional spatial logs. Existing phase templates and digit readers remain unchanged. Third/fourth buttons, other controls, phase matrix and RU coverage require further evidence. |
 | CH-01 | HP integration for both three-slot rows in the supported context; both sides' active/standby energy uses catalog-bound 1–3 pip geometry and the existing video energy reader. Opponent geometry is calibrated on existing saved frames; broader layout coverage remains unverified. |
 | CH-02 | Active slot reconciliation and stable positional mapping, including explicit opponent knockout layouts. Other layouts and opponent turns not yet covered. |
 | CH-03 | Absolute observed HP=0 and positive recovery update existing defeated state; no inferred death on missing data. Full real revival sequence required. |
 | CH-04 | The existing video aura reader now supplies positive slot-bound observations on both sides. Debounced evidence is linked to a no-op unresolved observation event, never to a complete aura-set update. Multi-icon completeness and confirmed removal remain open. |
-| CH-05 | Existing Replay v4 absolute state, active-character and unresolved observation events are used, with evidence. First increment CI passed, second had a lint failure; current increment requires full validation. |
+| CH-05 | Existing Replay v4 absolute state, active-character and unresolved observation events are used, with evidence. Third increment CI passed including lint. Current UI increment requires full validation. |
 | EQ-01–03, ST-01–03 | Existing enemy shield and equipment-related readers/tests are building blocks; continuous equipment identity, presence, status and counter reconciliation still required. |
 | FLD-01, PNL-01–04 | Existing phone object/field observation and panel classification modules are building blocks; full two-sided Replay integration, identity refinement and counters remain pending. |
 | CMB-01–03, FUS-01–02 | Replay supports combat events, but evidence-backed causal fusion is not implemented by this increment. Absolute HP changes deliberately do not emit damage or healing. |
 | Batch 5 | Not run. Need annotated full EN/RU matches, environment details, baseline comparisons and metrics. |
 
 ## Scope and uncertainty
+
+Action UI recognition uses the existing gold hourglass detector plus
+blue glyph color/geometry, and a pair of calibrated circular skill-button
+regions. Bright and dim appearances are recorded as active/inactive in
+FrameAnalysis and optional spatial output, not asserted as clickability.
+No turn or phase event is synthesized from a transient hourglass or
+button appearance. The blue indicator was reviewed on `2-85` and
+`7-after`; the paired buttons on `7-before` and `7-after`.
+The third/fourth button states and other layouts remain unknown. The
+opponent-turn character update gate is intentionally unchanged: existing
+blue-hourglass examples contain transitions or card animations. Need
+settled opponent-turn sequences without overlays to validate the gate.
+
 
 The new adapter uses the existing reference phone layout (772x360) after
 the standard stream normalization, only when the non-tall, non-zoomed
@@ -100,6 +115,7 @@ python -m pip check
 export GIL_CATALOG_OFFLINE=1
 export GIL_CATALOG_NPM_CHECK=0
 python -B -m unittest discover -s tests -p 'test_character*.py' -v
+python -B -m unittest discover -s tests -p test_action_ui.py -v
 python -B -m unittest discover -s tests -p test_replay_v4.py -v
 python -B -m unittest discover -s tests -v
 python -m ruff check src tests tools
