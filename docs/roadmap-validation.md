@@ -46,7 +46,7 @@ estimate, explicit fixture gaps and acceptance criteria.
 | OBS-05–07 | New temporal confirmation, per-field abstention, no duplicate unchanged state, no combat cause attribution. Needs real sequence validation. |
 | UI-01–03 | Gold/blue hourglass and three-/four-button appearance observations, selection-confirm icon with existing selection context, and text-independent central transition band appearance are exposed in FrameAnalysis/spatial output. Recorded RU fixtures cover dim third/fourth buttons and a charged fourth button. The glow-aware classifier and positive empty-left-board guard are added for UI-01c. UI-01d adds selection/switch confirmation and end-round prompt appearance using existing calibrated templates, with independent brightness and unknown states. Real active third examples, real disabled/switch/end prompt sequences, EN switch/end recognition, exact transition semantics and full RU/EN sequences remain open. |
 | CH-01 | HP integration for both three-slot rows in the supported context; both sides' active/standby energy uses catalog-bound 1–3 pip geometry and the existing video energy reader. Opponent geometry is calibrated on existing saved frames; broader layout coverage remains unverified. |
-| CH-02 | Active slot reconciliation and stable positional mapping, including explicit opponent knockout layouts. A stricter opponent-turn path now requires blue/dim controls, adjacent low-motion samples, and complete readable rows on both sides. Actual settled-opponent sequences and other layouts remain unverified. |
+| CH-02 | Active slot reconciliation and stable positional mapping, including explicit opponent knockout layouts. A stricter opponent-turn path requires blue/dim controls and adjacent low-motion samples, then validates each readable row independently; a missing row does not discard the other. Actual settled-opponent sequences and other layouts remain unverified. |
 | CH-03 | Absolute observed HP=0 and positive recovery update existing defeated state; no inferred death on missing data. Full real revival sequence required. One-, two- and four-card opponent rows now retain debounced unbound screen-order HP/target evidence in Replay; stable identity mapping for variable PvE rows remains open. |
 | CH-04 | The existing video aura reader now supplies positive slot-bound observations on both sides. Debounced evidence is linked to a no-op unresolved observation event, never to a complete aura-set update. Positive elements are deduplicated per slot observation lifetime, not merely against the last icon. Confirmed defeat resets this evidence cache, without asserting removal. Typed complete-set facts now support temporal confirmation and the existing Replay v4 `auras_set` event, including empty sets and subsequent reappearance. The visual full-strip detector remains open; current readers still emit only positive single icons. |
 | CH-05 | Existing Replay v4 absolute state, active-character and unresolved observation events are used, with evidence. Tenth increment CI passed; current UI-02d regression tests require CI. |
@@ -332,3 +332,24 @@ PYTHONPATH=src python -m gil_replay.numeric_validation --output build/numeric-va
 
 The new report and regression tests were not executed locally; synthetic
 transforms do not establish real resolution or localization coverage.
+
+CH-02d: after the existing stability gate, the two character rows are
+validated independently. The opponent row requires all three HP values,
+a unique active slot and positive living HP for that slot. The local row
+retains its complete HP and active geometry check. Failure on either
+side does not discard the other, and the existing fact tracker breaks
+confirmation only for facts absent from an adjacent sample. Unbound PvE
+observations retain their separate temporal confirmation. No animation
+or missing-digit reading is converted into damage, defeat or a switch.
+New synthetic regression tests are prepared; real opponent sequences and
+local full test execution are deferred.
+
+CH-03c: a confirmed stable-slot HP transition from zero to positive is
+marked `transition: observed_revival`, with `previous_hp: 0`, in the
+existing `character_state_observed` payload and linked observation.
+This is evidence of observed recovery, not its mechanism. The Replay
+state reducer is unchanged. Explicit zero or conflicting HP suppresses
+same-slot living facts before consensus; energy is not updated while
+the slot is confirmed defeated. Active selection still requires its
+own positive observation. Both-side synthetic sequence tests are
+prepared; real revival footage and execution of new tests are deferred.

@@ -8,10 +8,10 @@ totaled 18/28. The new opponent-turn path adds one partial item, not a
 verified completion.
 
 **Current estimate:** 18 implemented in the supported layout / 28 (64%);
-27/28 (96%) have implementation work (18 implemented in the previously
-defined scope, 9 with deferred acceptance, 1 open).
-UI-01c, UI-01d, UI-02d and UI-03d implementation packages are prepared (22/28, 79%
-implementation-ready under the user's revised workflow); visual acceptance
+28/28 have some implementation work, but only 24/28 (86%) are
+implementation-ready under the user's revised workflow: 18 in the
+original supported scope and six prepared packages (UI-01c/d, UI-02d,
+UI-03d, CH-02d, CH-03c). Four items remain partial. Visual acceptance
 remains separate. No synthetic fixture counts as a real recording.
 Partial does not mean the visual requirement is fulfilled. Implementation
 work proceeds sequentially without waiting for local recordings or CI;
@@ -39,10 +39,10 @@ does not establish full-match accuracy.
 | CH-02a | Local active slot | Implemented |
 | CH-02b | Opponent active slot | Implemented |
 | CH-02c | Confirmed switches and stable slot binding | Implemented |
-| CH-02d | Continuous observation during opponent turn | Candidate: stability gate; real sequence required |
+| CH-02d | Continuous observation during opponent turn | Implementation prepared: stable blue/dim field, independent row validation and per-fact continuity; real settled-opponent recordings deferred |
 | CH-03a | Observed defeat | Implemented |
 | CH-03b | Preserve known values across unknown frames | Implemented |
-| CH-03c | Real revival sequence | Open |
+| CH-03c | Real revival sequence | Implementation prepared: confirmed stable-slot zero-to-positive HP transition with explicit evidence; synthetic both-side regressions; real sequence deferred |
 | CH-03d | Other PvE slot configurations | Partial: 1/2/4-card unbound HP/target observations; persistent identity mapping missing |
 | CH-04a | Positive elemental icon evidence | Implemented |
 | CH-04b | Multiple simultaneous auras / complete sets | Partial: typed full-set reconciliation; visual detector missing |
@@ -110,7 +110,32 @@ Run: `PYTHONPATH=src python -m gil_replay.numeric_validation --output build/nume
 The 20 cases are transformations of four existing frames, not 20
 independent matches. This report does not measure full-match accuracy.
 
-Next implementation item: CH-02d.
+## CH-02d: implementation prepared
+
+- [x] Require observed blue/dim controls and adjacent stable field samples.
+- [x] Reject known transition/selection/card/skill overlays and missing UI.
+- [x] Validate complete HP/active geometry independently for each side;
+  missing or ambiguous readings on one side cannot erase the other.
+- [x] Confirm each fact across adjacent samples; a missing side breaks only
+  its own confirmation. Unbound PvE rows remain observations, not IDs.
+- [x] Add synthetic row-dropout and temporal regression tests.
+- [ ] Real opponent-turn sequences, detection recall and current CI.
+
+This is conservative continuous sampling, not guaranteed coverage of
+animations or every frame. The empirical acceptance is deferred.
+
+## CH-03c: implementation prepared
+
+- [x] Require two adjacent positive HP observations after observed zero.
+- [x] Mark the existing absolute HP event with observed_revival metadata;
+  no new schema version, no healing amount or source inferred.
+- [x] Reject conflicting zero/living evidence before temporal consensus
+  and suppress energy updates while the slot is confirmed defeated.
+- [x] Synthetic sequences on both sides cover unknown frames, long
+  gaps, duplicate suppression and unchanged active-slot authority.
+- [ ] Current CI and real defeat/revival footage for both sides.
+
+Next implementation item: CH-03d.
 
 ## Acceptance gates
 
