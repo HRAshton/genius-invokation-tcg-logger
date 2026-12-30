@@ -78,7 +78,7 @@ class CharacterTrackingTests(unittest.TestCase):
             CharacterFact("opponent", 0, "active", 1),
         })
 
-    def test_opponent_adapter_requires_stable_gate_and_complete_rows(self):
+    def test_opponent_adapter_requires_stable_gate_and_validates_rows_independently(self):
         frame = np.zeros((360, 772, 3), dtype=np.uint8)
         prefix = "gil_replay.character_vision."
         with (
@@ -100,10 +100,38 @@ class CharacterTrackingTests(unittest.TestCase):
             self.assertEqual(sum(f.field == "hp" for f in facts), 6)
             self.assertEqual(sum(f.field == "active" for f in facts), 2)
             enemy.return_value = {"count": 3, "foe": [4, None, 2], "enemy_target": 0}
-            self.assertEqual(observe_character_state(frame, settled_opponent=True), ())
+            own_only = observe_character_state(frame, settled_opponent=True)
+            self.assertEqual(set(own_only), {
+                *(CharacterFact("player", i, "hp", 8) for i in range(3)),
+                CharacterFact("player", 1, "active", 1),
+            })
             enemy.return_value = {"count": 3, "foe": [4, 6, 2], "enemy_target": 0}
             hp.return_value = None
+            enemy_only = observe_character_state(frame, settled_opponent=True)
+            self.assertEqual(set(enemy_only), {
+                *(CharacterFact("opponent", i, "hp", v) for i, v in enumerate((4, 6, 2))),
+                CharacterFact("opponent", 0, "active", 1),
+            })
+            with patch(prefix + "observe_active_slot", return_value={"slot": None, "verified": False}):
+                self.assertEqual(observe_character_state(frame, settled_opponent=True), enemy_only)
+            enemy.return_value = {"count": 3, "foe": [None, 6, 2], "enemy_target": 0}
             self.assertEqual(observe_character_state(frame, settled_opponent=True), ())
+            enemy.return_value = {"count": 3, "foe": [4, 6, 2], "enemy_target": 0}
+            with patch(prefix + "widgets.card_panel", return_value=True):
+                self.assertEqual(observe_character_state(frame, settled_opponent=True), ())
+
+    def test_side_dropout_breaks_only_that_sides_fact_confirmation(self):
+        tracker = CharacterStateTracker(750)
+        own = CharacterFact("player", 0, "hp", 8)
+        enemy = CharacterFact("opponent", 1, "hp", 6)
+        self.assertEqual(tracker.push(0, (own, enemy)), ())
+        self.assertEqual(tracker.push(250, (own,)), (own,))
+        self.assertEqual(tracker.push(500, (own, enemy)), (own,))
+        self.assertEqual(set(tracker.push(750, (own, enemy))), {own, enemy})
+        self.assertEqual(tracker.push(1000, (enemy,)), (enemy,))
+        self.assertEqual(tracker.push(1250, (own, enemy)), (enemy,))
+        self.assertEqual(tracker.push(1500, ()), ())
+        self.assertEqual(tracker.push(1750, (own, enemy)), ())
 
     def test_recorded_enemy_fixtures(self):
         root = Path(__file__).parent / "fixtures"

@@ -210,18 +210,27 @@ def observe_character_frame(
     observation = observe_enemy(frame)
     enemy = opponent_facts(observation)
     unbound = OpponentRow.from_observation(observation)
-    if opponent and unbound is None and (
-        sum(f.field == "hp" for f in enemy) != 3
-        or sum(f.field == "active" for f in enemy) != 1
-    ):
-        return (), None
+    if opponent:
+        # The opponent-turn gate has already confirmed stable field geometry.
+        # Validate this row independently; a missing digit in one row
+        # must not discard a fully observed row on the other side.
+        active_enemy = [f.slot for f in enemy if f.field == "active"]
+        if (
+            sum(f.field == "hp" for f in enemy) != 3
+            or len(active_enemy) != 1
+            or not any(
+                f.field == "hp" and f.slot == active_enemy[0]
+                and isinstance(f.value, int) and f.value > 0 for f in enemy
+            )
+        ):
+            enemy = ()
     facts = list(enemy)
     facts.extend(positive_aura_facts(frame, "opponent", enemy))
     facts.extend(opponent_energy_facts(frame, enemy, opponent_capacities))
     active = observe_active_slot(frame, CENTERS)
     slot = active["slot"]
     if not active["verified"] or type(slot) is not int or not 0 <= slot < 3:
-        return ((), None) if opponent else (tuple(facts), unbound)
+        return tuple(facts), unbound
     gray = widgets.gray(frame)
     hp = [
         0 if widgets.defeated(frame, center) else widgets.hp(
@@ -239,9 +248,6 @@ def observe_character_frame(
         facts.extend(own)
         facts.extend(local_energy_facts(frame, slot, health, capacities))
         facts.extend(positive_aura_facts(frame, "player", own))
-    elif opponent:
-        # The stricter opponent gate needs both rows, not a partial one.
-        return (), None
     return tuple(facts), unbound
 
 
