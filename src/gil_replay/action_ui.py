@@ -23,8 +23,8 @@ _RADIUS = np.hypot(_X, _Y)
 _RING = (_RADIUS >= 15) & (_RADIUS <= 19)
 _INNER = _RADIUS <= 12
 _ANGLE = np.arctan2(_Y, _X)
-_SECTORS = tuple(_RING & (_ANGLE >= -np.pi + i*np.pi/4)
-                 & (_ANGLE <= -np.pi + (i+1)*np.pi/4) for i in range(8))
+_SECTORS = tuple(_RING & np.greater_equal(_ANGLE, -np.pi + i*np.pi/4)
+                 & np.less_equal(_ANGLE, -np.pi + (i+1)*np.pi/4) for i in range(8))
 
 
 @dataclass(frozen=True)
