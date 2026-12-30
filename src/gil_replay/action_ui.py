@@ -1,7 +1,9 @@
 """Passive visual UI hints for the calibrated 772x360 action field.
 
 A bright or dim skill button is a rendered appearance, not a guarantee
-that the game accepts input. No text or game input is used.
+that the game accepts input. No game input is used; the selection
+control reuses existing context recognition. Skill and band observations
+are independent of text.
 """
 from __future__ import annotations
 
@@ -10,19 +12,24 @@ from typing import Literal
 
 import numpy as np
 
+from . import phone_screens
 from . import phone_widgets as widgets
 
 ControlState = Literal["active", "inactive"]
 TurnHint = Literal["player", "opponent"]
+TransitionBand = Literal["gold", "blue", "muted"]
 _Y, _X = np.indices((41, 41)) - 20
 _RADIUS = np.hypot(_X, _Y)
 _RING = (_RADIUS >= 15) & (_RADIUS <= 19)
 _INNER = _RADIUS <= 12
+_ANGLE = np.arctan2(_Y, _X)
+_SECTORS = tuple(_RING & (_ANGLE >= -np.pi + i*np.pi/4)
+                 & (_ANGLE <= -np.pi + (i+1)*np.pi/4) for i in range(8))
 
 
 @dataclass(frozen=True)
 class ActionControl:
-    kind: Literal["skill_button", "turn_indicator"]
+    kind: Literal["skill_button", "turn_indicator", "selection_confirm"]
     slot: int | None
     state: ControlState
     region: tuple[float, float, float, float]
@@ -64,33 +71,90 @@ def _skill_state(frame: np.ndarray, x: int) -> ControlState | None:
     dim_fraction = float(dim[_INNER].mean())
     if ring_fraction >= .55 and bright_fraction >= .20:
         return "active"
-    if ring_fraction >= .30 and bright_fraction <= .02 and dim_fraction >= .90:
-        return "inactive"
+    if bright_fraction <= .02 and dim_fraction >= .90:
+        if ring_fraction >= .30:
+            return "inactive"
+        # Dim burst buttons retain a continuous muted rim rather than the
+        # saturated gold of other dim skills. Calibrated on Russian frames.
+        muted = (r > 95) & (r-b > 10) & (g > 65) & (g > b)
+        luminance = tile.mean(2)
+        radial = [float(luminance[np.abs(_RADIUS-n) < .7].mean()) for n in (14, 16, 18)]
+        if (
+            all(float(muted[sector].mean()) >= .55 for sector in _SECTORS)
+            and radial[0] - radial[1] >= 12
+            and radial[2] - radial[1] >= 5
+        ):
+            return "inactive"
+    return None
+
+
+def observe_transition_band(frame: np.ndarray) -> TransitionBand | None:
+    """Recognize the central banner's appearance, not its localized meaning.
+
+    Four separated side windows must agree against the strips above and
+    below. The center text is deliberately not sampled.
+    """
+    if not widgets.valid(frame):
+        return None
+    deltas = []
+    colors = []
+    for left, right in ((150, 240), (240, 280), (490, 530), (530, 620)):
+        color = frame[171:187, left:right].mean((0, 1))
+        background = (frame[158:165, left:right].mean((0, 1))
+                      + frame[195:199, left:right].mean((0, 1))) / 2
+        colors.append(color)
+        deltas.append(color - background)
+    if all(float(d.mean()) >= 30 for d in deltas):
+        if all(c[0] - c[2] >= 30 for c in colors):
+            return "gold"
+        if all(c[2] - c[0] >= 35 for c in colors):
+            return "blue"
+    if all(d[1] <= -15 and d[2] <= -25 for d in deltas):
+        return "muted"
     return None
 
 
 def observe_action_controls(frame: np.ndarray) -> tuple[ActionControl, ...]:
-    """Observe two jointly visible buttons on the reviewed three-button row.
+    """Observe controls in positively bound three- or four-button layouts.
 
-    The caller establishes field geometry. Unreviewed positions, dim third
-    buttons, occluded rows and missing indicators are left unknown.
+    The caller establishes field geometry. Missing and ambiguous controls
+    stay unknown; the selection icon additionally requires existing context.
     """
-    turn = observe_turn_hint(frame)
-    if turn is None or widgets.card_panel(frame) or widgets.character_detail_panel(frame):
+    if not widgets.valid(frame) or widgets.card_panel(frame) or widgets.character_detail_panel(frame):
         return ()
-    if widgets.forced_selection(frame) is not None:
+    forced = widgets.forced_selection(frame)
+    confirm_score = widgets.correlation(
+        widgets.gray(frame)[294:330, 686:720], widgets.template("confirm")
+    )
+    if confirm_score >= .90 and (forced is not None or phone_screens.selection(frame) is not None):
+        return (ActionControl("selection_confirm", None, "active", _region(702, 309, 20)),)
+    if forced is not None:
+        return ()
+    turn = observe_turn_hint(frame)
+    if turn is None:
         return ()
     observations = [
         ActionControl("turn_indicator", None, "active", _region(63, 180, 24), turn),
     ]
-    first, second = (_skill_state(frame, x) for x in (612, 657))
-    # Two aligned circular rims and icon colors must both agree with the
-    # recorded row layout. An isolated gold card edge is not a button.
-    if first is not None and second is not None:
-        observations.extend((
-            ActionControl("skill_button", 0, first, _region(612, 309, 20)),
-            ActionControl("skill_button", 1, second, _region(657, 309, 20)),
-        ))
+    states = tuple(_skill_state(frame, x) for x in (567, 612, 657, 702))
+    left, first, second, last = states
+    # Four visible controls identify the longer row. Otherwise require
+    # both right-row anchors and no competing left-button evidence.
+    centers: tuple[int, ...]
+    row: tuple[ControlState | None, ...]
+    if all(state is not None for state in states):
+        centers = (567, 612, 657, 702)
+        row = states
+    elif left is None and first is not None and second is not None:
+        centers = (612, 657, 702)
+        row = (first, second, last)
+    else:
+        return tuple(observations)
+    observations.extend(
+        ActionControl("skill_button", i, state, _region(x, 309, 20))
+        for i, (x, state) in enumerate(zip(centers, row, strict=True))
+        if state is not None
+    )
     return tuple(observations)
 
 
@@ -118,7 +182,9 @@ class OpponentFieldStability:
         buttons = [(c.slot, c.state) for c in controls if c.kind == "skill_button"]
         if (
             blocked or not widgets.valid(frame) or turns != ["opponent"]
-            or sorted(buttons, key=lambda item: str(item[0])) != [(0, "inactive"), (1, "inactive")]
+            or not {(0, "inactive"), (1, "inactive")}.issubset(buttons)
+            or any(state != "inactive" for _, state in buttons)
+            or len({slot for slot, _ in buttons}) != len(buttons)
         ):
             self.reset()
             return False

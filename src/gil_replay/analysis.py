@@ -8,7 +8,13 @@ import cv2
 import numpy as np
 
 from .action_banners import observe_action_banner
-from .action_ui import ActionControl, OpponentFieldStability, observe_action_controls
+from .action_ui import (
+    ActionControl,
+    OpponentFieldStability,
+    TransitionBand,
+    observe_action_controls,
+    observe_transition_band,
+)
 from .battle import BattleCounterDetector
 from .catalog import CardCatalog
 from .character_tracking import CharacterFact
@@ -60,6 +66,7 @@ class FrameAnalysis:
     spatial: dict[str, Any] | None = None
     character_state: tuple[CharacterFact, ...] = ()
     action_controls: tuple[ActionControl, ...] = ()
+    transition_band: TransitionBand | None = None
 
 
 class StreamFrameAnalyzer:
@@ -241,6 +248,7 @@ class StreamFrameAnalyzer:
         banner = observe_action_banner(canonical) if field_view else None
         character_state: tuple[CharacterFact, ...] = ()
         action_controls: tuple[ActionControl, ...] = ()
+        transition_band: TransitionBand | None = None
         if (
             field_view
             and not tall_layout
@@ -249,7 +257,12 @@ class StreamFrameAnalyzer:
         ):
             phone = cv2.resize(canonical, (772, 360), interpolation=cv2.INTER_AREA)
             action_controls = observe_action_controls(phone)
-            blocked = card_presentation is not None or elemental_tuning is not None
+            transition_band = observe_transition_band(phone)
+            blocked = (
+                card_presentation is not None or elemental_tuning is not None
+                or transition_band is not None
+                or any(control.kind == "selection_confirm" for control in action_controls)
+            )
             opponent_settled = self._opponent_field.push(
                 at_ms, phone, action_controls,
                 blocked=blocked or bool(banner and banner.get("verified")),
@@ -272,6 +285,7 @@ class StreamFrameAnalyzer:
                 hand_count=action_hand_count,
                 character_state=character_state,
                 action_controls=action_controls,
+                transition_band=transition_band,
                 phase_score=phase_score,
                 crop=source_crop(frame, presence.viewport, content_bounds), zoom=self.crop_zoom,
                 source_size=(frame.shape[1], frame.shape[0]),
@@ -293,4 +307,5 @@ class StreamFrameAnalyzer:
             spatial=spatial,
             character_state=character_state,
             action_controls=action_controls,
+            transition_band=transition_band,
         )

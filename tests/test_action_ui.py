@@ -5,7 +5,7 @@ from unittest.mock import patch
 import numpy as np
 from PIL import Image
 
-from gil_replay.action_ui import observe_action_controls, observe_turn_hint
+from gil_replay.action_ui import observe_action_controls, observe_transition_band, observe_turn_hint
 from gil_replay.spatial import frame_elements
 
 FIXTURES = Path(__file__).parent / "fixtures" / "video_actions"
@@ -32,9 +32,42 @@ class ActionUITests(unittest.TestCase):
                 controls = observe_action_controls(frame(name))
                 self.assertEqual(controls[0].turn_hint, turn)
                 self.assertEqual(
-                    [(c.slot, c.state) for c in controls if c.kind == "skill_button"],
+                    [(c.slot, c.state) for c in controls if c.kind == "skill_button" and c.slot in (0, 1)],
                     [(0, state), (1, state)],
                 )
+
+    def test_russian_three_and_four_button_rows(self):
+        root = FIXTURES.parent
+        for name, expected in (
+            ("phone-fischl", ["active", "active", "inactive"]),
+            ("phone-rhodeia", ["active", "active", "inactive", "inactive"]),
+        ):
+            with self.subTest(name=name):
+                rgb = np.asarray(Image.open(root / f"{name}.png").convert("RGB"))
+                controls = [c for c in observe_action_controls(rgb) if c.kind == "skill_button"]
+                self.assertEqual([c.slot for c in controls], list(range(len(expected))))
+                self.assertEqual([c.state for c in controls], expected)
+
+    def test_selection_confirm_icon_and_context(self):
+        rgb = np.asarray(Image.open(
+            FIXTURES.parent / "migration" / "selection-new20.png"
+        ).convert("RGB"))
+        controls = observe_action_controls(rgb)
+        self.assertEqual([(c.kind, c.state) for c in controls], [("selection_confirm", "active")])
+        masked = rgb.copy()
+        masked[294:330, 686:720] = 0
+        self.assertFalse(any(c.kind == "selection_confirm" for c in observe_action_controls(masked)))
+
+    def test_transition_band_appearance_without_text(self):
+        for name, expected in (("2-85", "gold"), ("2-130", "blue"), ("2-205", "muted")):
+            with self.subTest(name=name):
+                rgb = frame(name).copy()
+                self.assertEqual(observe_transition_band(rgb), expected)
+                # The text region is not used by the detector.
+                rgb[168:193, 280:490] = 0
+                self.assertEqual(observe_transition_band(rgb), expected)
+        self.assertIsNone(observe_transition_band(frame("7-before")))
+        self.assertIsNone(observe_transition_band(np.zeros((360, 772, 3), dtype=np.uint8)))
 
     def test_occluded_and_unbound_rows_abstain(self):
         hidden = frame("7-before").copy()
@@ -57,3 +90,11 @@ class ActionUITests(unittest.TestCase):
         self.assertEqual(geometry["elements"][0]["side"], "opponent")
         self.assertEqual(geometry["elements"][1]["state"], "inactive")
         self.assertEqual(geometry["elements"][1]["source_box"], [592, 289, 633, 330])
+        band = frame_elements(
+            frame("2-130"), phase=None, details={}, field_dice=None, presentation=None,
+            roster=None, hand=None, tuning=None, banner=None,
+            crop=(0, 0, 772, 360), zoom=None, source_size=(772, 360),
+            controls=False, transition_band="blue",
+        )
+        self.assertEqual(band["elements"][0]["kind"], "transition_band")
+        self.assertEqual(band["elements"][0]["identity"], "blue")

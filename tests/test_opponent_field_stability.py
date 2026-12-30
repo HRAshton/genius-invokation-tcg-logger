@@ -23,7 +23,8 @@ class OpponentFieldStabilityTests(unittest.TestCase):
         rgb[289:330, 592:678] = waiting[289:330, 592:678]
         controls = observe_action_controls(rgb)
         self.assertEqual(controls[0].turn_hint, "opponent")
-        self.assertEqual([c.state for c in controls[1:]], ["inactive", "inactive"])
+        self.assertEqual([c.state for c in controls[1:] if c.slot in (0, 1)], ["inactive", "inactive"])
+        self.assertTrue(all(c.state == "inactive" for c in controls[1:]))
         gate = OpponentFieldStability(750)
         self.assertFalse(gate.push(0, rgb, controls))
         self.assertTrue(gate.push(250, rgb, controls))
