@@ -92,3 +92,53 @@ def observe_action_controls(frame: np.ndarray) -> tuple[ActionControl, ...]:
             ActionControl("skill_button", 1, second, _region(657, 309, 20)),
         ))
     return tuple(observations)
+
+
+class OpponentFieldStability:
+    """Require reviewed blue/dim UI and adjacent low-motion field samples.
+
+    This is an additional gate, not evidence of a turn, an action or a
+    complete field. A rejected sample resets the candidate.
+    """
+
+    def __init__(self, max_gap_ms: int = 1500):
+        self.max_gap_ms = max_gap_ms
+        self.previous_at_ms: int | None = None
+        self.previous: np.ndarray | None = None
+
+    def reset(self) -> None:
+        self.previous_at_ms = None
+        self.previous = None
+
+    def push(
+        self, at_ms: int, frame: np.ndarray, controls: tuple[ActionControl, ...],
+        *, blocked: bool = False,
+    ) -> bool:
+        turns = [c.turn_hint for c in controls if c.kind == "turn_indicator"]
+        buttons = [(c.slot, c.state) for c in controls if c.kind == "skill_button"]
+        if (
+            blocked or not widgets.valid(frame) or turns != ["opponent"]
+            or sorted(buttons, key=lambda item: str(item[0])) != [(0, "inactive"), (1, "inactive")]
+        ):
+            self.reset()
+            return False
+        if self.previous_at_ms is not None and at_ms <= self.previous_at_ms:
+            self.reset()
+            return False
+        # Keep both complete character rows and the central transition-banner
+        # region. The comparison is local and does not include the timer.
+        field = frame[20:321, 250:510].astype(np.int16)
+        stable = False
+        if (
+            self.previous is not None and self.previous_at_ms is not None
+            and at_ms - self.previous_at_ms <= self.max_gap_ms
+        ):
+            difference = np.abs(field - self.previous)
+            stable = all(
+                float(region.mean()) <= 3.0
+                and float((region > 24).mean()) <= .025
+                for region in np.array_split(difference, 3, axis=0)
+            )
+        self.previous = field
+        self.previous_at_ms = at_ms
+        return stable

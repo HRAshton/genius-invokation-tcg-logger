@@ -8,7 +8,7 @@ import cv2
 import numpy as np
 
 from .action_banners import observe_action_banner
-from .action_ui import ActionControl, observe_action_controls
+from .action_ui import ActionControl, OpponentFieldStability, observe_action_controls
 from .battle import BattleCounterDetector
 from .catalog import CardCatalog
 from .character_tracking import CharacterFact
@@ -79,6 +79,7 @@ class StreamFrameAnalyzer:
         self._post_mulligan_candidate: tuple[str, ...] | None = None
         self._post_mulligan_candidate_count = 0
         self._tall_roster_ready = False
+        self._opponent_field = OpponentFieldStability()
 
     def reset_geometry(self) -> None:
         self.crop_zoom = None
@@ -92,6 +93,7 @@ class StreamFrameAnalyzer:
         self._post_mulligan_candidate = None
         self._post_mulligan_candidate_count = 0
         self._tall_roster_ready = False
+        self._opponent_field.reset()
 
     def analyze(self, at_ms: int, frame: np.ndarray) -> FrameAnalysis:
         presence = detect_tcg_presence(frame)
@@ -236,6 +238,7 @@ class StreamFrameAnalyzer:
                         self.visual_matcher,
                         hand_count=int(action_hand_count["count"]),
                     )
+        banner = observe_action_banner(canonical) if field_view else None
         character_state: tuple[CharacterFact, ...] = ()
         action_controls: tuple[ActionControl, ...] = ()
         if (
@@ -246,12 +249,19 @@ class StreamFrameAnalyzer:
         ):
             phone = cv2.resize(canonical, (772, 360), interpolation=cv2.INTER_AREA)
             action_controls = observe_action_controls(phone)
-            if card_presentation is None and elemental_tuning is None:
+            blocked = card_presentation is not None or elemental_tuning is not None
+            opponent_settled = self._opponent_field.push(
+                at_ms, phone, action_controls,
+                blocked=blocked or bool(banner and banner.get("verified")),
+            )
+            if not blocked:
                 character_state = observe_character_state(
                     phone, capacities=self.character_energy_capacities,
                     opponent_capacities=self.opponent_energy_capacities,
+                    settled_opponent=opponent_settled,
                 )
-        banner = observe_action_banner(canonical) if field_view else None
+        else:
+            self._opponent_field.reset()
         spatial = None
         if self.spatial:
             from .spatial import frame_elements, source_crop

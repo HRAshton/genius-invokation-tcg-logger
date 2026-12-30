@@ -78,6 +78,33 @@ class CharacterTrackingTests(unittest.TestCase):
             CharacterFact("opponent", 0, "active", 1),
         })
 
+    def test_opponent_adapter_requires_stable_gate_and_complete_rows(self):
+        frame = np.zeros((360, 772, 3), dtype=np.uint8)
+        prefix = "gil_replay.character_vision."
+        with (
+            patch(prefix + "widgets.turn_indicator", return_value=False),
+            patch(prefix + "observe_turn_hint", return_value="opponent"),
+            patch(prefix + "widgets.settled_action_frame", return_value=False),
+            patch(prefix + "widgets.card_panel", return_value=False),
+            patch(prefix + "widgets.character_detail_panel", return_value=False),
+            patch(prefix + "widgets.forced_selection", return_value=None),
+            patch(prefix + "widgets.defeated", return_value=False),
+            patch(prefix + "widgets.hp", return_value=8) as hp,
+            patch(prefix + "observe_active_slot", return_value={"slot": 1, "verified": True}),
+            patch(prefix + "observe_enemy", return_value={
+                "count": 3, "foe": [4, 6, 2], "enemy_target": 0,
+            }) as enemy,
+        ):
+            self.assertEqual(observe_character_state(frame), ())
+            facts = observe_character_state(frame, settled_opponent=True)
+            self.assertEqual(sum(f.field == "hp" for f in facts), 6)
+            self.assertEqual(sum(f.field == "active" for f in facts), 2)
+            enemy.return_value = {"count": 3, "foe": [4, None, 2], "enemy_target": 0}
+            self.assertEqual(observe_character_state(frame, settled_opponent=True), ())
+            enemy.return_value = {"count": 3, "foe": [4, 6, 2], "enemy_target": 0}
+            hp.return_value = None
+            self.assertEqual(observe_character_state(frame, settled_opponent=True), ())
+
     def test_recorded_enemy_fixtures(self):
         root = Path(__file__).parent / "fixtures"
         cases = (

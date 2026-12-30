@@ -153,3 +153,32 @@ class CharacterEnergyAuraTests(unittest.TestCase):
             self.assertTrue(unresolved[0]["evidence"])
             self.assertFalse(any(event["kind"] == "auras_set" for event in recorder.writer.events))
             self.assertTrue(verify_bundle(recorder.writer.bundle(), catalog=catalog)["valid"])
+
+
+    def test_aura_positive_evidence_is_deduplicated_until_confirmed_defeat(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            recorder = MatchRecorder(
+                output_directory=root, journal_path=root / "journal.jsonl",
+                session_id="test", match_number=1, observer_id="us", opponent_id="them",
+                source="synthetic", fps=4,
+                boundary=BoundaryEvent("match_started", 0, "tcg_field_stable", 0),
+            )
+            hydro = CharacterFact("opponent", 1, "aura", "hydro")
+            cryo = CharacterFact("opponent", 1, "aura", "cryo")
+            dead = CharacterFact("opponent", 1, "hp", 0)
+            alive = CharacterFact("opponent", 1, "hp", 5)
+            for at_ms, fact in (
+                (0, hydro), (500, cryo), (1000, hydro),
+                (1500, dead), (2000, alive), (2500, hydro),
+            ):
+                recorder.record_character_state(at_ms, (fact,))
+                recorder.record_character_state(at_ms + 250, (fact,))
+            events = recorder.writer.events
+            unresolved = [e for e in events if e["kind"] == "observation_unresolved"]
+            self.assertEqual([e["payload"]["observed_element"] for e in unresolved],
+                             ["hydro", "cryo", "hydro"])
+            self.assertFalse(any(e["kind"] == "auras_set" for e in events))
+            state = recorder.writer.state["players"]["them"]["characters"]["them.character_2"]
+            self.assertIsNone(state["auras"])
+            self.assertTrue(verify_bundle(recorder.writer.bundle())["valid"])

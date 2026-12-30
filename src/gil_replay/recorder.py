@@ -152,7 +152,7 @@ class MatchRecorder:
         self.current_battle_round_starts = 0
         self._battle_counter = BattleCounterTracker()
         self._character_state = CharacterStateTracker(max_gap_ms=max(750, round(2000 / fps)))
-        self._last_positive_aura: dict[tuple[str, int], str] = {}
+        self._positive_auras_seen: dict[tuple[str, int], set[str]] = {}
         self._field_dice = FieldDiceTracker(max_gap_ms=max(750, round(2000 / fps)))
         self._last_roster_observation_ms = -10_000
         self._identified_characters: dict[tuple[str, int], str] = {}
@@ -539,7 +539,7 @@ class MatchRecorder:
                 if not isinstance(fact.value, str) or character["defeated"] is True:
                     continue
                 aura_key = (fact.side, fact.slot)
-                if self._last_positive_aura.get(aura_key) == fact.value:
+                if fact.value in self._positive_auras_seen.get(aura_key, set()):
                     continue
                 # A single icon does not establish the entire aura set.
                 # Preserve positive evidence using the existing no-op event.
@@ -592,7 +592,11 @@ class MatchRecorder:
                 confidence=0.8, evidence=[evidence],
             )
             if fact.field == "aura" and isinstance(fact.value, str):
-                self._last_positive_aura[(fact.side, fact.slot)] = fact.value
+                self._positive_auras_seen.setdefault((fact.side, fact.slot), set()).add(fact.value)
+            elif fact.field == "hp" and fact.value == 0:
+                # A confirmed defeat starts a new observation lifetime.
+                # This is not an assertion that any specific aura was removed.
+                self._positive_auras_seen.pop((fact.side, fact.slot), None)
 
     def record_character_roster(
         self,
@@ -1368,8 +1372,8 @@ class MatchRecorder:
             **common,
         )
         self._character_state.reset_side("opponent")
-        self._last_positive_aura = {
-            key: value for key, value in self._last_positive_aura.items() if key[0] != "opponent"
+        self._positive_auras_seen = {
+            key: value for key, value in self._positive_auras_seen.items() if key[0] != "opponent"
         }
         opponent_keys = [key for key in self._identified_characters if key[0] == "opponent"]
         for key in opponent_keys:

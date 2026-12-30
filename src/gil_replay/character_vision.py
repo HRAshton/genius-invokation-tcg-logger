@@ -6,6 +6,7 @@ from typing import Any
 import numpy as np
 
 from . import phone_widgets as widgets
+from .action_ui import observe_turn_hint
 from .character_tracking import AURA_ELEMENTS, CharacterFact, Side
 from .live_table import observe_active_slot
 from .phone_enemy import observe as observe_enemy
@@ -189,25 +190,35 @@ def positive_aura_facts(
 def observe_character_state(
     frame: np.ndarray, *, capacities: tuple[int | None, ...] = UNKNOWN_CAPACITIES,
     opponent_capacities: tuple[int | None, ...] = UNKNOWN_CAPACITIES,
+    settled_opponent: bool = False,
 ) -> tuple[CharacterFact, ...]:
     """Read visible facts on a positively identified settled phone field."""
-    if not widgets.valid(frame) or not widgets.turn_indicator(frame):
+    if not widgets.valid(frame):
+        return ()
+    local = bool(widgets.turn_indicator(frame))
+    opponent = not local and settled_opponent and observe_turn_hint(frame) == "opponent"
+    if not local and not opponent:
         return ()
     if (
-        not widgets.settled_action_frame(frame)
+        (local and not widgets.settled_action_frame(frame))
         or widgets.card_panel(frame)
         or widgets.character_detail_panel(frame)
         or widgets.forced_selection(frame) is not None
     ):
         return ()
     enemy = opponent_facts(observe_enemy(frame))
+    if opponent and (
+        sum(f.field == "hp" for f in enemy) != 3
+        or sum(f.field == "active" for f in enemy) != 1
+    ):
+        return ()
     facts = list(enemy)
     facts.extend(positive_aura_facts(frame, "opponent", enemy))
     facts.extend(opponent_energy_facts(frame, enemy, opponent_capacities))
     active = observe_active_slot(frame, CENTERS)
     slot = active["slot"]
     if not active["verified"] or type(slot) is not int or not 0 <= slot < 3:
-        return tuple(facts)
+        return () if opponent else tuple(facts)
     gray = widgets.gray(frame)
     hp = [
         0 if widgets.defeated(frame, center) else widgets.hp(
@@ -225,4 +236,7 @@ def observe_character_state(
         facts.extend(own)
         facts.extend(local_energy_facts(frame, slot, health, capacities))
         facts.extend(positive_aura_facts(frame, "player", own))
+    elif opponent:
+        # The stricter opponent gate needs both rows, not a partial one.
+        return ()
     return tuple(facts)
