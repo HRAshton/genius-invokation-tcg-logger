@@ -264,7 +264,8 @@ class StreamFrameAnalyzer:
             blocked = (
                 card_presentation is not None or elemental_tuning is not None
                 or transition_band is not None
-                or any(control.kind == "selection_confirm" for control in action_controls)
+                or any(control.kind in {"selection_confirm", "switch_confirm"}
+                       for control in action_controls)
             )
             opponent_settled = self._opponent_field.push(
                 at_ms, phone, action_controls,

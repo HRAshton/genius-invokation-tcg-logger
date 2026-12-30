@@ -5,7 +5,13 @@ from unittest.mock import patch
 import numpy as np
 from PIL import Image
 
-from gil_replay.action_ui import observe_action_controls, observe_transition_band, observe_turn_hint
+from gil_replay import phone_widgets as widgets
+from gil_replay.action_ui import (
+    _matched_appearance,
+    observe_action_controls,
+    observe_transition_band,
+    observe_turn_hint,
+)
 from gil_replay.spatial import frame_elements
 
 FIXTURES = Path(__file__).parent / "fixtures" / "video_actions"
@@ -99,6 +105,77 @@ class ActionUITests(unittest.TestCase):
         masked = rgb.copy()
         masked[294:330, 686:720] = 0
         self.assertFalse(any(c.kind == "selection_confirm" for c in observe_action_controls(masked)))
+
+    def test_template_appearance_distinguishes_dim_unknown_and_missing(self):
+        ref = widgets.template("confirm")
+        self.assertIsNotNone(ref)
+        for scale, expected in ((1.0, "active"), (.5, "inactive"), (.76, "unknown")):
+            with self.subTest(scale=scale):
+                gray = np.zeros((360, 772), dtype=np.uint8)
+                h, w = ref.shape
+                gray[294:294+h, 686:686+w] = (ref * scale).astype(np.uint8)
+                self.assertEqual(
+                    _matched_appearance(gray, "confirm", (686, 294, 720, 330), .90),
+                    expected,
+                )
+        blank = np.zeros((360, 772), dtype=np.uint8)
+        self.assertIsNone(_matched_appearance(blank, "confirm", (686, 294, 720, 330), .90))
+
+    def test_synthetic_dim_selection_confirm_requires_context(self):
+        rgb = np.asarray(Image.open(
+            FIXTURES.parent / "migration" / "selection-new20.png"
+        ).convert("RGB")).copy()
+        # Synthetic dim version of the exact existing icon template.
+        ref = widgets.template("confirm")
+        h, w = ref.shape
+        rgb[294:330, 686:720] = 0
+        rgb[294:294+h, 686:686+w] = (ref * .5).astype(np.uint8)[:, :, None]
+        with patch("gil_replay.action_ui.phone_screens.selection", return_value={"phase": "selection"}):
+            controls = observe_action_controls(rgb)
+            self.assertEqual([(c.kind, c.state) for c in controls], [("selection_confirm", "inactive")])
+        with (
+            patch("gil_replay.action_ui.phone_screens.selection", return_value=None),
+            patch("gil_replay.action_ui.widgets.forced_selection", return_value=None),
+        ):
+            self.assertFalse(any(c.kind == "selection_confirm" for c in observe_action_controls(rgb)))
+
+    def test_synthetic_switch_prompt_requires_unique_target(self):
+        rgb = frame("7-before").copy()
+        # Existing Russian label and icon crops; synthetic composition.
+        for name, x, y in (("switch", 598, 255), ("confirm", 686, 294)):
+            ref = widgets.template(name)
+            h, w = ref.shape
+            rgb[y:y+h, x:x+w] = ref[:, :, None]
+        with (
+            patch("gil_replay.action_ui.widgets.card_panel", return_value=False),
+            patch("gil_replay.action_ui.widgets.character_detail_panel", return_value=False),
+            patch("gil_replay.action_ui.widgets.forced_selection", return_value=None),
+            patch("gil_replay.action_ui.phone_screens.selection", return_value=None),
+            patch("gil_replay.action_ui.observe_turn_hint", return_value="player"),
+            patch("gil_replay.action_ui.widgets.switch_confirmation",
+                  side_effect=lambda _, x: {"verified": x == 386}),
+        ):
+            controls = observe_action_controls(rgb)
+            self.assertEqual([(c.kind, c.slot, c.state) for c in controls[1:]],
+                             [("switch_confirm", 1, "active")])
+            with patch("gil_replay.action_ui.widgets.switch_confirmation", return_value={"verified": True}):
+                ambiguous = observe_action_controls(rgb)
+                self.assertEqual([(c.kind, c.slot, c.state) for c in ambiguous[1:]],
+                                 [("switch_confirm", None, "unknown")])
+
+    def test_synthetic_end_round_prompt_has_independent_appearance(self):
+        ref = widgets.template("end")
+        h, w = ref.shape
+        for scale, expected in ((1.0, "active"), (.5, "inactive")):
+            with self.subTest(scale=scale):
+                rgb = frame("7-before").copy()
+                rgb[161:161+h, 94:94+w] = (ref * scale).astype(np.uint8)[:, :, None]
+                controls = observe_action_controls(rgb)
+                ends = [c for c in controls if c.kind == "end_round_prompt"]
+                self.assertEqual([c.state for c in ends], [expected])
+                self.assertEqual(ends[0].turn_hint, "player")
+        self.assertFalse(any(c.kind == "end_round_prompt"
+                             for c in observe_action_controls(frame("7-before"))))
 
     def test_transition_band_appearance_without_text(self):
         for name, expected in (("2-85", "gold"), ("2-130", "blue"), ("2-205", "muted")):

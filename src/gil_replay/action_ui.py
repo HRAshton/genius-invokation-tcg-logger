@@ -10,12 +10,13 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Literal
 
+import cv2
 import numpy as np
 
 from . import phone_screens
 from . import phone_widgets as widgets
 
-ControlState = Literal["active", "inactive"]
+ControlState = Literal["active", "inactive", "unknown"]
 TurnHint = Literal["player", "opponent"]
 TransitionBand = Literal["gold", "blue", "muted"]
 _Y, _X = np.indices((41, 41)) - 20
@@ -29,7 +30,7 @@ _SECTORS = tuple(_RING & np.greater_equal(_ANGLE, -np.pi + i*np.pi/4)
 
 @dataclass(frozen=True)
 class ActionControl:
-    kind: Literal["skill_button", "turn_indicator", "selection_confirm"]
+    kind: Literal["skill_button", "turn_indicator", "selection_confirm", "switch_confirm", "end_round_prompt"]
     slot: int | None
     state: ControlState
     region: tuple[float, float, float, float]
@@ -38,6 +39,46 @@ class ActionControl:
 
 def _region(x: int, y: int, radius: int) -> tuple[float, float, float, float]:
     return ((x-radius)/772, (y-radius)/360, (x+radius+1)/772, (y+radius+1)/360)
+
+
+def _matched_appearance(
+    gray: np.ndarray, name: str, box: tuple[int, int, int, int], threshold: float,
+) -> ControlState | None:
+    """Match visible shape, then measure rendered brightness independently.
+
+    Normalized correlation by itself cannot distinguish a darkened icon
+    from a bright one. Unknown brightness is distinct from absent shape.
+    The dim branch is an engineering candidate, not a calibrated claim of
+    input availability. Legacy switch/end templates include Russian text.
+    """
+    left, top, right, bottom = box
+    region = gray[top:bottom, left:right]
+    ref = widgets.template(name)
+    if (
+        ref is None or region.shape[0] < ref.shape[0] or region.shape[1] < ref.shape[1]
+        or float(ref.std()) < 1e-6
+    ):
+        return None
+    scores = cv2.matchTemplate(region, ref, cv2.TM_CCOEFF_NORMED)
+    _, score, _, (x, y) = cv2.minMaxLoc(scores)
+    if score < threshold:
+        return None
+    patch = region[y:y+ref.shape[0], x:x+ref.shape[1]].astype(np.float32)
+    reference = ref.astype(np.float32)
+    scale = float(patch.mean()) / max(1.0, float(reference.mean()))
+    error = float(np.abs(patch - scale * reference).mean())
+    if error > 15:
+        return "unknown"
+    if .82 <= scale <= 1.18:
+        return "active"
+    if .35 <= scale <= .70:
+        return "inactive"
+    return "unknown"
+
+
+def _prompt_region(box: tuple[int, int, int, int]) -> tuple[float, float, float, float]:
+    left, top, right, bottom = box
+    return (left/772, top/360, right/772, bottom/360)
 
 
 def observe_turn_hint(frame: np.ndarray) -> TurnHint | None:
@@ -142,19 +183,49 @@ def observe_action_controls(frame: np.ndarray) -> tuple[ActionControl, ...]:
     if not widgets.valid(frame) or widgets.card_panel(frame) or widgets.character_detail_panel(frame):
         return ()
     forced = widgets.forced_selection(frame)
-    confirm_score = widgets.correlation(
-        widgets.gray(frame)[294:330, 686:720], widgets.template("confirm")
+    gray = widgets.gray(frame)
+    confirm = _matched_appearance(gray, "confirm", (686, 294, 720, 330), .90)
+    selection = forced is not None or (
+        confirm is not None and phone_screens.selection(frame) is not None
     )
-    if confirm_score >= .90 and (forced is not None or phone_screens.selection(frame) is not None):
-        return (ActionControl("selection_confirm", None, "active", _region(702, 309, 20)),)
-    if forced is not None:
-        return ()
+    if selection:
+        if confirm is None:
+            return ()
+        return (ActionControl("selection_confirm", None, confirm, _region(702, 309, 20)),)
+
     turn = observe_turn_hint(frame)
     if turn is None:
         return ()
     observations = [
         ActionControl("turn_indicator", None, "active", _region(63, 180, 24), turn),
     ]
+    if turn == "player":
+        # The legacy switch label is corroborated by exactly one selected
+        # portrait. The label alone cannot establish the icon's appearance.
+        switch = _matched_appearance(gray, "switch", (598, 255, 740, 291), .88)
+        if switch is not None:
+            selected = [
+                slot for slot, x in enumerate((307, 386, 465))
+                if (result := widgets.switch_confirmation(frame, x)) and result["verified"]
+            ]
+            if len(selected) == 1:
+                observations.append(ActionControl(
+                    "switch_confirm", selected[0], confirm or "unknown", _region(702, 309, 20),
+                ))
+            else:
+                # Positive prompt shape, but no stable target binding.
+                # Preserve uncertainty and block character updates.
+                observations.append(ActionControl(
+                    "switch_confirm", None, "unknown", _prompt_region((598, 255, 740, 291)),
+                ))
+            # A switch prompt replaces the skill row. Ambiguous selection
+            # must not turn the confirm icon into an extra skill.
+            return tuple(observations)
+    end = _matched_appearance(gray, "end", (94, 161, 234, 200), .83)
+    if end is not None and widgets.end_prompt(frame):
+        observations.append(ActionControl(
+            "end_round_prompt", None, end, _prompt_region((94, 161, 234, 200)), turn,
+        ))
     states = tuple(_skill_state(frame, x) for x in (567, 612, 657, 702))
     left, first, second, last = states
     # The shared middle pair binds the row. A positively visible left
