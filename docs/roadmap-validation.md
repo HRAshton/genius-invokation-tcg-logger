@@ -26,6 +26,7 @@ the angle masks (run 52723578756). This increment replaces those
 comparisons with equivalent NumPy ufuncs without changing CI. Eighth
 increment `f12ed1b` passed Offline validation (run 52725742091).
 Ninth increment `2700b22` passed Offline validation (run 52726872947).
+Tenth increment `83710b2` passed Offline validation (run 52727824383).
 Per the user's updated workflow, missing local/empirical verification
 is recorded as deferred rather than blocking the next implementation item.
 
@@ -48,7 +49,7 @@ estimate, explicit fixture gaps and acceptance criteria.
 | CH-02 | Active slot reconciliation and stable positional mapping, including explicit opponent knockout layouts. A stricter opponent-turn path now requires blue/dim controls, adjacent low-motion samples, and complete readable rows on both sides. Actual settled-opponent sequences and other layouts remain unverified. |
 | CH-03 | Absolute observed HP=0 and positive recovery update existing defeated state; no inferred death on missing data. Full real revival sequence required. One-, two- and four-card opponent rows now retain debounced unbound screen-order HP/target evidence in Replay; stable identity mapping for variable PvE rows remains open. |
 | CH-04 | The existing video aura reader now supplies positive slot-bound observations on both sides. Debounced evidence is linked to a no-op unresolved observation event, never to a complete aura-set update. Positive elements are deduplicated per slot observation lifetime, not merely against the last icon. Confirmed defeat resets this evidence cache, without asserting removal. Typed complete-set facts now support temporal confirmation and the existing Replay v4 `auras_set` event, including empty sets and subsequent reappearance. The visual full-strip detector remains open; current readers still emit only positive single icons. |
-| CH-05 | Existing Replay v4 absolute state, active-character and unresolved observation events are used, with evidence. Ninth increment CI passed; current UI-01d regression tests require CI. |
+| CH-05 | Existing Replay v4 absolute state, active-character and unresolved observation events are used, with evidence. Tenth increment CI passed; current UI-02d regression tests require CI. |
 | EQ-01–03, ST-01–03 | Existing enemy shield and equipment-related readers/tests are building blocks; continuous equipment identity, presence, status and counter reconciliation still required. |
 | FLD-01, PNL-01–04 | Existing phone object/field observation and panel classification modules are building blocks; full two-sided Replay integration, identity refinement and counters remain pending. |
 | CMB-01–03, FUS-01–02 | Replay supports combat events, but evidence-backed causal fusion is not implemented by this increment. Absolute HP changes deliberately do not emit damage or healing. |
@@ -304,3 +305,30 @@ confirmation blocks character-state updates while selected. Synthetic
 brightness transformations and template compositions exercise the
 branches; real inactive/switch/end samples and non-Russian templates
 remain deferred. New full tests are not run locally (checkout unavailable).
+
+UI-02d: the structured transition hint preserves both announced side
+and current observed hourglass, as these disagree legitimately in
+recorded `2-85` and `2-130`. Muted bands such as `2-205` require a
+positive upstream phase template or selection control; without it the
+hint remains unknown. The new hint is diagnostic, not a new Replay
+phase/priority authority. The analyzer also samples the recognized end
+and localized phase-banner contexts without permitting character-state
+updates there. New recorded-frame/conflict/spatial tests are authored;
+full local testing and the real EN/RU transition matrix are deferred.
+
+UI-03d: `gil_replay.numeric_validation` provides an offline annotated
+numeric regression matrix with four existing EN/RU reference fixtures
+and five native/resized/letterboxed profiles. It evaluates HP, selected
+energy fields, dice total and the available battle counter using
+existing recognition paths. Fixture capacities are annotation inputs,
+not inferred character identities; OCR is disabled for reproducibility.
+Each labelled value is counted as correct, wrong or missing; unlabelled
+outputs are reported separately. The report is intentionally diagnostic
+rather than a threshold gate. Run from the project root:
+
+```sh
+PYTHONPATH=src python -m gil_replay.numeric_validation --output build/numeric-validation.json
+```
+
+The new report and regression tests were not executed locally; synthetic
+transforms do not establish real resolution or localization coverage.

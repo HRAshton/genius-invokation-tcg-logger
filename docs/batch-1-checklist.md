@@ -10,7 +10,7 @@ verified completion.
 **Current estimate:** 18 implemented in the supported layout / 28 (64%);
 27/28 (96%) have implementation work (18 implemented in the previously
 defined scope, 9 with deferred acceptance, 1 open).
-UI-01c and UI-01d implementation packages are prepared (20/28, 71%
+UI-01c, UI-01d, UI-02d and UI-03d implementation packages are prepared (22/28, 79%
 implementation-ready under the user's revised workflow); visual acceptance
 remains separate. No synthetic fixture counts as a real recording.
 Partial does not mean the visual requirement is fulfilled. Implementation
@@ -27,11 +27,11 @@ does not establish full-match accuracy.
 | UI-02a | Main match phases | Implemented |
 | UI-02b | Text-independent visual phase cues | Implemented in supported layouts |
 | UI-02c | Gold/blue turn hints | Implemented |
-| UI-02d | Transition-phase classification | Partial: gold/blue/muted central band appearance, no exact phase semantics inferred |
+| UI-02d | Transition-phase classification | Implementation prepared: turn-announcement hints separate from current turn; muted phase/selection context and unknown fallback; real localization matrix deferred |
 | UI-03a | HP digits | Implemented |
 | UI-03b | Energy pips | Implemented |
 | UI-03c | Round and dice counters | Implemented in existing scope |
-| UI-03d | Resolution/localization validation | Partial: EN/RU reference normalization and synthetic letterbox checks; real desktop/resolution matrix missing |
+| UI-03d | Resolution/localization validation | Implementation prepared: repeatable annotated EN/RU numeric matrix at native, scaled and letterboxed sizes; report execution and real desktop matrix deferred |
 | CH-01a | Local HP in calibrated three-slot layout | Implemented |
 | CH-01b | Opponent HP in calibrated three-slot layout | Implemented |
 | CH-01c | Local catalog-bound energy | Implemented |
@@ -75,21 +75,49 @@ deferred. It is not counted as fully empirically verified.
 - [x] Observe end-round prompt without implying a completed end action.
 - [x] Preserve unknown brightness and ambiguous switch targets.
 - [x] Add regression tests using existing assets and synthetic variants.
-- [ ] Run current CI / local checks.
+- [x] UI-01d CI #42 passed at 83710b2; local empirical checks deferred.
 - [ ] Real inactive confirm, switch prompt and end-round sequences; EN
   switch/end templates or a verified text-independent substitute.
 
 Switch and end use existing localized Russian labels as context, not
 language-independent recognition. The dim ratio is a synthetic candidate.
-No clickability or actual game action is inferred. Next implementation
-item: UI-02d.
+No clickability or actual game action is inferred.
+
+## UI-02d: implementation prepared
+
+- [x] Classify reviewed gold/blue turn announcements independently of the
+  current hourglass (which may still describe the previous turn).
+- [x] Require positive phase/selection context for muted bands; retain
+  unknown on conflicting or missing context.
+- [x] Expose structured visual hints in FrameAnalysis and spatial logs.
+- [x] Keep Replay phase/priority authority unchanged and continue blocking
+  character updates during visible bands and non-action phase labels.
+- [x] Add recorded-frame and synthetic conflict/spatial regression tests.
+- [ ] Current CI and real EN/RU transition matrix, including end-phase
+  and selection examples; no exact phase inferred from color alone.
+
+## UI-03d: implementation prepared
+
+- [x] Label existing EN/RU reference frames with visible numeric values.
+- [x] Prepare native, two resized and two letterbox profiles.
+- [x] Report each expected field as correct, wrong or missing; distinguish
+  unlabelled outputs from false positives.
+- [x] Add offline report CLI and metric/geometry regression tests.
+- [ ] Run the report and inspect mismatches locally; real desktop and
+  additional resolution/localization captures remain deferred.
+
+Run: `PYTHONPATH=src python -m gil_replay.numeric_validation --output build/numeric-validation.json`.
+The 20 cases are transformations of four existing frames, not 20
+independent matches. This report does not measure full-match accuracy.
+
+Next implementation item: CH-02d.
 
 ## Acceptance gates
 
 - [x] CH-05: existing Replay v4 path for confirmed HP, energy, active
   slots and positive aura evidence; no schema changes.
 - [x] Passive visual observation only.
-- [x] Previous HEAD 2700b22 passed Offline validation (run 52726872947).
+- [x] Previous HEAD 83710b2 passed Offline validation (run 52727824383).
 - [ ] Current HEAD CI and full repository regression checks.
 - [ ] Annotated full EN/RU matches, including stable opponent turns.
 - [ ] Multiple aura icons, confirmed removal/reapplication, real revival,
