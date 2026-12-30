@@ -24,7 +24,7 @@ from .hand_identity import (
 )
 from .ledger import LedgerWriter, verify_bundle
 from .media import save_array_frame
-from .opponent_row import OPPONENT_ROW_REGION, OpponentRow, OpponentRowTracker
+from .opponent_row import OPPONENT_ROW_REGION, OpponentRow, OpponentRowTracker, PortraitTrackBinder
 from .proof import build_live_proof_package, file_sha256
 from .trackers import BattleCounterTracker, FieldDiceTracker, HandSampleTracker, dice_delta
 
@@ -154,6 +154,8 @@ class MatchRecorder:
         self._battle_counter = BattleCounterTracker()
         self._character_state = CharacterStateTracker(max_gap_ms=max(750, round(2000 / fps)))
         self._opponent_row = OpponentRowTracker(max_gap_ms=max(750, round(2000 / fps)))
+        self._portrait_tracks = PortraitTrackBinder(max_gap_ms=max(750, round(2000 / fps)))
+        self.variable_opponent_layout = False
         self._positive_auras_seen: dict[tuple[str, int], set[str]] = {}
         self._field_dice = FieldDiceTracker(max_gap_ms=max(750, round(2000 / fps)))
         self._last_roster_observation_ms = -10_000
@@ -527,6 +529,8 @@ class MatchRecorder:
     ) -> None:
         if self.closed:
             return
+        if self.variable_opponent_layout:
+            facts = tuple(fact for fact in facts if fact.side == "player")
         previous_at_ms = self._character_state.previous_at_ms
         confirmed = self._character_state.push(at_ms, facts)
         proof_saved = False
@@ -629,12 +633,24 @@ class MatchRecorder:
     ) -> None:
         if self.closed:
             return
+        if row is not None:
+            self.variable_opponent_layout = True
+            self._character_state.reset_side("opponent")
         previous_at_ms = self._opponent_row.previous_at_ms
-        confirmed = self._opponent_row.push(at_ms, row)
+        bindings = self._portrait_tracks.push(at_ms, row)
+        if not any(bindings):
+            bindings = ()
+        confirmed = self._opponent_row.push(at_ms, row, bindings)
         if confirmed is None:
             return
         self.record_proof_frame(at_ms, frame)
         value = confirmed.as_dict()
+        if bindings:
+            value.update(visible_track_ids=list(bindings), track_basis="adjacent_unique_portrait")
+            value["portrait_hashes"] = [
+                hashlib.sha256(p).hexdigest() if p is not None else None
+                for p in confirmed.portraits
+            ]
         evidence = self.writer.observe(
             at_ms=at_ms, kind="opponent_row",
             value={**value, "previous_sample_ms": previous_at_ms},
@@ -658,6 +674,10 @@ class MatchRecorder:
     ) -> None:
         if self.closed or at_ms - self._last_roster_observation_ms < 10_000:
             return
+        if self.variable_opponent_layout:
+            roster = [item for item in roster if item.get("actor_side") != "opponent"]
+            if not roster:
+                return
         self._last_roster_observation_ms = at_ms
         self.record_proof_frame(at_ms, frame)
         evidence = self.writer.observe(
@@ -1425,6 +1445,8 @@ class MatchRecorder:
         )
         self._character_state.reset_side("opponent")
         self._opponent_row.reset()
+        self._portrait_tracks.reset()
+        self.variable_opponent_layout = False
         self._positive_auras_seen = {
             key: value for key, value in self._positive_auras_seen.items() if key[0] != "opponent"
         }

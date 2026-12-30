@@ -191,7 +191,7 @@ def positive_aura_facts(
 def observe_character_frame(
     frame: np.ndarray, *, capacities: tuple[int | None, ...] = UNKNOWN_CAPACITIES,
     opponent_capacities: tuple[int | None, ...] = UNKNOWN_CAPACITIES,
-    settled_opponent: bool = False,
+    settled_opponent: bool = False, variable_opponent_layout: bool = False,
 ) -> tuple[tuple[CharacterFact, ...], OpponentRow | None]:
     """Read stable-slot facts and unbound PvE rows from the same detection."""
     if not widgets.valid(frame):
@@ -208,8 +208,12 @@ def observe_character_frame(
     ):
         return (), None
     observation = observe_enemy(frame)
-    enemy = opponent_facts(observation)
-    unbound = OpponentRow.from_observation(observation)
+    unbound = OpponentRow.from_observation(observation, allow_three=variable_opponent_layout)
+    if unbound is not None:
+        unbound = unbound.with_portraits(frame)
+    # A later three-card row in a variable encounter is not evidence
+    # of the original fixed reference slots.
+    enemy = () if variable_opponent_layout or unbound is not None else opponent_facts(observation)
     if opponent:
         # The opponent-turn gate has already confirmed stable field geometry.
         # Validate this row independently; a missing digit in one row

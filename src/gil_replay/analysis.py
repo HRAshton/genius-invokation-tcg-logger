@@ -87,6 +87,7 @@ class StreamFrameAnalyzer:
         self.expected_hand_count: int | None = 5
         self.character_energy_capacities = UNKNOWN_CAPACITIES
         self.opponent_energy_capacities = UNKNOWN_CAPACITIES
+        self.variable_opponent_layout = False
         self._starting_hand_grace_until_ms = 0
         self._post_mulligan_candidate: tuple[str, ...] | None = None
         self._post_mulligan_candidate_count = 0
@@ -101,6 +102,7 @@ class StreamFrameAnalyzer:
         self.expected_hand_count = 5
         self.character_energy_capacities = UNKNOWN_CAPACITIES
         self.opponent_energy_capacities = UNKNOWN_CAPACITIES
+        self.variable_opponent_layout = False
         self._starting_hand_grace_until_ms = 0
         self._post_mulligan_candidate = None
         self._post_mulligan_candidate_count = 0
@@ -282,12 +284,13 @@ class StreamFrameAnalyzer:
                     phone, capacities=self.character_energy_capacities,
                     opponent_capacities=self.opponent_energy_capacities,
                     settled_opponent=opponent_settled,
+                    variable_opponent_layout=self.variable_opponent_layout,
                 )
         else:
             self._opponent_field.reset()
         # Do not apply fixed three-slot identity candidates to a row whose
         # visible positions have not been bound to persistent slots.
-        if opponent_row is not None and character_roster is not None:
+        if (opponent_row is not None or self.variable_opponent_layout) and character_roster is not None:
             character_roster = [
                 item for item in character_roster if item.get("actor_side") != "opponent"
             ]

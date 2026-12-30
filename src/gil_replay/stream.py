@@ -164,6 +164,7 @@ def run_stream_logger(
                 analyzer.expected_hand_count = count
                 analyzer.character_energy_capacities = recorder.character_energy_capacities()
                 analyzer.opponent_energy_capacities = recorder.character_energy_capacities("opponent")
+                analyzer.variable_opponent_layout = recorder.variable_opponent_layout
             analysis = analyzer.analyze(at_ms, frame)
             if geometry is not None and analysis.spatial is not None:
                 geometry.frame(at_ms, analysis.spatial)
@@ -221,15 +222,26 @@ def run_stream_logger(
                         victory=boundary.reason == "result_screen",
                         proof_frame=frame,
                     )
+            battle_advanced = False
             if recorder is not None and analysis.battle_counter is not None:
+                old_battle = recorder.current_battle_index
                 recorder.record_battle_counter(at_ms, analysis.battle_counter, frame)
+                battle_advanced = recorder.current_battle_index != old_battle
             if recorder is not None and analysis.field_dice is not None:
                 recorder.record_field_dice(at_ms, analysis.field_dice, frame)
             if recorder is not None:
-                recorder.record_character_state(at_ms, analysis.character_state, frame)
-                recorder.record_opponent_row(at_ms, analysis.opponent_row, frame)
+                row = None if battle_advanced else analysis.opponent_row
+                recorder.record_opponent_row(at_ms, row, frame)
+                facts = analysis.character_state
+                if battle_advanced or recorder.variable_opponent_layout:
+                    facts = tuple(fact for fact in facts if fact.side == "player")
+                recorder.record_character_state(at_ms, facts, frame)
             if recorder is not None and analysis.character_roster is not None:
-                recorder.record_character_roster(at_ms, analysis.character_roster, frame)
+                roster = analysis.character_roster
+                if battle_advanced or recorder.variable_opponent_layout:
+                    roster = [item for item in roster if item.get("actor_side") != "opponent"]
+                if roster:
+                    recorder.record_character_roster(at_ms, roster, frame)
             if recorder is not None and analysis.action_hand is not None:
                 recorder.record_action_hand(
                     at_ms,
