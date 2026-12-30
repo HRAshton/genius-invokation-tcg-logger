@@ -106,7 +106,7 @@ removed or added.
 | REV-01–09 | Replay state diffs and identity correction history are recorded. General event correction and transactional recovery across both files remain open. |
 | EXP-09, TST-01–14 | Streaming writes and bounded frame history are implemented. Synthetic replay equivalence and lifecycle tests exist. Long-session resource and real-match acceptance remain open. |
 | BASE-01–06, PRE-01–08 | Baseline and local preprocessing comparison recorded. ROI quality metrics and local features exist. Independent layout and lighting coverage remains limited. |
-| NUM-01–10 | Shared digit matching used by existing enemy badge paths. General segmentation and migration of shields, costs, dice and combat numbers remain open. |
+| NUM-01–10 | Shared digit matching used by existing enemy badge paths. An opt-in masked-number reader supports variable widths and touching glyphs with ambiguity rejection. Migration of shields, costs, dice and combat numbers awaits independent font calibration. |
 | VIS-01–08, TMP-01–08 | Existing color, catalog and temporal paths retained. Cross-family robustness and occlusion acceptance require independent examples. |
 | TPL-01–07, EVAL-01–09 | Existing assets retained; comparison tools and tests cover the changed paths. Full asset-by-asset inventory, independent confusion matrices and performance budgets remain open. |
 
@@ -116,3 +116,9 @@ independent data before enabling new recognition paths. Useful material is a
 complete EN and RU match with overlapping panels, rapid changes, glow,
 multi-digit PvE HP and timestamps for expected values. Keep private recordings
 outside the repository until rights and privacy are reviewed.
+
+Roster decisions now retain vote evidence and reasons. Panel and combat-cue
+tracker decisions and health context references are also traced.
+`tools/evaluate_aura_stress.py` exercises synthetic lighting, clipping and
+negative examples. Its self-reference results do not establish independent
+real-match accuracy.

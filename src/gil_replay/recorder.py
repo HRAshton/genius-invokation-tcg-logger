@@ -640,6 +640,9 @@ class MatchRecorder:
                 and (exclude_opponent_characters or self.variable_opponent_layout)):
             panel_observation = replace(panel_observation, target=None)
         panel = self._panels.push(at_ms, panel_observation)
+        if self.trace is not None and panel_observation is not None:
+            self.trace.tracker_decision(at_ms, "panel", asdict(panel_observation),
+                                        "confirmed" if panel is not None else "unchanged_or_unconfirmed")
         if panel is not None:
             evidence = self._extended_evidence(at_ms, "detail_panel", asdict(panel), frame)
             if panel.target and panel.target.kind == "character" and 0 <= panel.target.slot < 3:
@@ -653,7 +656,13 @@ class MatchRecorder:
                                  target=None if cue.target and cue.target[0] == "opponent" else cue.target,
                                  source=None if cue.source and cue.source[0] == "opponent" else cue.source)
                          for cue in cues)
-        for episode in self._combat_cues.push(at_ms, cues):
+        episodes = self._combat_cues.push(at_ms, cues)
+        if self.trace is not None:
+            emitted = {episode.observation.id for episode in episodes}
+            for cue in cues:
+                self.trace.tracker_decision(at_ms, f"cue:{cue.id}", asdict(cue),
+                                            "confirmed" if cue.id in emitted else "unchanged_or_unconfirmed")
+        for episode in episodes:
             cue = episode.observation
             def binding(value: tuple[Side, int] | None) -> dict[str, str] | None:
                 if value is None:

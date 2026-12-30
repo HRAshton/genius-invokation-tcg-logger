@@ -25,6 +25,19 @@ def frame(at, panel=None, phase="action_phase", facts=()):
 
 
 class TraceTests(unittest.TestCase):
+    def test_event_context_links_only_persisted_observations(self):
+        stream = io.StringIO()
+        trace = TraceWriter(stream, "m")
+        trace.ledger_observation({"id": "obs-0000", "at_ms": 100, "kind": "detail_panel",
+                                  "detector": "panel", "value": {}})
+        trace.ledger_event({"seq": 0, "at_ms": 200, "kind": "character_state_observed",
+                            "evidence": [], "payload": {"context_observations": ["obs-0000", "missing"]}},
+                           {}, {})
+        records = [json.loads(line) for line in stream.getvalue().splitlines()]
+        observation = next(r for r in records if r["kind"] == "ledger_observation")
+        decision = next(r for r in records if r["kind"] == "decision")
+        self.assertEqual(decision["context_refs"], [observation["id"]])
+
     def test_ui_views_reopen_change_target_and_censor(self):
         stream = io.StringIO()
         trace = TraceWriter(stream, "match")

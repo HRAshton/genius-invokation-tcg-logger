@@ -295,9 +295,14 @@ class TraceWriter:
     def ledger_event(self, event: dict[str, Any], before: dict, after: dict) -> None:
         at = event["at_ms"]
         event_id = f"{self.match_id}/event-{event['seq']}"
+        context = event["payload"].get("context_observations", [])
+        if not isinstance(context, list):
+            context = []
+        context_refs = [self._observations[ref] for ref in context
+                        if isinstance(ref, str) and ref in self._observations]
         self.write("decision", at, event_id=event_id, outcome="ledger_accepted",
                    evidence=[self._observations.get(ref, ref) for ref in event["evidence"]],
-                   event_kind=event["kind"])
+                   context_refs=context_refs, event_kind=event["kind"])
         self.write("game_event", at, event_id=event_id, event=event)
         if event["kind"] == "character_identified":
             key = (event.get("actor"), event["payload"].get("slot"))
