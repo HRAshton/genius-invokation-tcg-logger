@@ -67,6 +67,11 @@ class CharacterStateTracker:
             key = (fact.side, fact.field, -1 if fact.field == "active" else fact.slot)
             groups.setdefault(key, set()).add(fact)
         current = {next(iter(group)) for group in groups.values() if len(group) == 1}
+        # Positive icons are independent observations. Multiple distinct
+        # elements may coexist; they do not establish a complete set.
+        for (_, field_name, _), group in groups.items():
+            if field_name == "aura":
+                current.update(group)
         # A complete set supersedes compatible positive-only evidence in
         # that sample. Contradictory or competing complete sets are not
         # resolved by choosing whichever detector happened to run first.
@@ -105,5 +110,5 @@ class CharacterStateTracker:
         self.previous_at_ms = at_ms
         priority = {"hp": 0, "energy": 1, "aura_set": 2, "aura": 3, "active": 4}
         return tuple(sorted(
-            confirmed, key=lambda fact: (priority[fact.field], fact.side, fact.slot)
+            confirmed, key=lambda fact: (priority[fact.field], fact.side, fact.slot, repr(fact.value))
         ))

@@ -233,12 +233,15 @@ def run_stream_logger(
                 row = None if battle_advanced else analysis.opponent_row
                 recorder.record_opponent_row(at_ms, row, frame)
                 facts = analysis.character_state
-                if battle_advanced or recorder.variable_opponent_layout:
+                if battle_advanced or recorder.variable_opponent_layout or row is not None:
                     facts = tuple(fact for fact in facts if fact.side == "player")
                 recorder.record_character_state(at_ms, facts, frame)
             if recorder is not None and analysis.character_roster is not None:
                 roster = analysis.character_roster
-                if battle_advanced or recorder.variable_opponent_layout:
+                if (
+                    battle_advanced or recorder.variable_opponent_layout
+                    or analysis.opponent_row is not None
+                ):
                     roster = [item for item in roster if item.get("actor_side") != "opponent"]
                 if roster:
                     recorder.record_character_roster(at_ms, roster, frame)

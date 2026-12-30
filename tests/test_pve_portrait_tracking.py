@@ -6,6 +6,7 @@ from unittest.mock import patch
 import numpy as np
 
 from gil_replay.boundaries import BoundaryEvent
+from gil_replay.character_tracking import CharacterFact
 from gil_replay.character_vision import observe_character_frame
 from gil_replay.ledger import verify_bundle
 from gil_replay.opponent_row import OpponentRow, PortraitTrackBinder
@@ -18,6 +19,26 @@ def sample(*colors):
 
 
 class PortraitTrackTests(unittest.TestCase):
+    def test_single_unbound_row_does_not_permanently_disable_fixed_slots(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            recorder = MatchRecorder(
+                output_directory=root, journal_path=root / "journal.jsonl",
+                session_id="test", match_number=1, observer_id="us", opponent_id="them",
+                source="synthetic", fps=4,
+                boundary=BoundaryEvent("match_started", 0, "tcg_field_stable", 0),
+            )
+            recorder.record_opponent_row(0, sample(20, 80))
+            self.assertFalse(recorder.variable_opponent_layout)
+            recorder.record_opponent_row(250, None)
+            facts = (CharacterFact("opponent", 0, "hp", 7),)
+            recorder.record_character_state(250, facts)
+            recorder.record_character_state(500, facts)
+            self.assertEqual(
+                recorder.writer.state["players"]["them"]["characters"]["them.character_1"]["hp"], 7
+            )
+            self.assertTrue(verify_bundle(recorder.writer.bundle())["valid"])
+
     def test_unique_appearance_survives_layout_change_and_reorder(self):
         binder = PortraitTrackBinder(750)
         self.assertEqual(binder.push(0, sample(20, 80, 140, 200)), (None,)*4)

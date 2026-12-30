@@ -14,6 +14,15 @@ def complete(*elements):
 
 
 class AuraSetTrackingTests(unittest.TestCase):
+    def test_multiple_positive_icons_remain_partial_evidence(self):
+        tracker = CharacterStateTracker(750)
+        cryo = CharacterFact("opponent", 1, "aura", "cryo")
+        hydro = CharacterFact("opponent", 1, "aura", "hydro")
+        self.assertEqual(tracker.push(0, (hydro, cryo)), ())
+        self.assertEqual(tracker.push(250, (hydro, cryo)), (cryo, hydro))
+        self.assertEqual(tracker.push(500, (hydro, complete("hydro"))), ())
+        self.assertEqual(tracker.push(750, (hydro, complete("hydro"))), (complete("hydro"),))
+
     def test_complete_empty_is_distinct_from_unknown_and_needs_consensus(self):
         tracker = CharacterStateTracker(750)
         both = complete("cryo", "hydro")

@@ -633,9 +633,6 @@ class MatchRecorder:
     ) -> None:
         if self.closed:
             return
-        if row is not None:
-            self.variable_opponent_layout = True
-            self._character_state.reset_side("opponent")
         previous_at_ms = self._opponent_row.previous_at_ms
         bindings = self._portrait_tracks.push(at_ms, row)
         if not any(bindings):
@@ -643,6 +640,9 @@ class MatchRecorder:
         confirmed = self._opponent_row.push(at_ms, row, bindings)
         if confirmed is None:
             return
+        if not self.variable_opponent_layout:
+            self.variable_opponent_layout = True
+            self._character_state.reset_side("opponent")
         self.record_proof_frame(at_ms, frame)
         value = confirmed.as_dict()
         if bindings:
