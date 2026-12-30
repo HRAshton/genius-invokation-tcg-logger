@@ -8,6 +8,7 @@ from typing import Any
 import cv2
 
 from .character_vision import character_fact_region
+from .opponent_row import OPPONENT_ROW_REGION
 from .presence import active_content_bounds
 from .vision import (
     DICE_CENTERS,
@@ -49,7 +50,7 @@ def source_crop(frame, viewport, content_bounds):
 def frame_elements(canonical, *, phase, details, field_dice, presentation, roster,
                    hand, tuning, banner, crop, zoom, source_size, hand_count=None,
                    phase_score=None, controls=True, character_state=(), action_controls=(),
-                   transition_band=None):
+                   transition_band=None, opponent_row=None):
     """Project detector regions to source pixels. Regions are not inferred hitboxes."""
     height, width = canonical.shape[:2]
     x0, y0, x1, y1 = crop
@@ -120,6 +121,9 @@ def frame_elements(canonical, *, phase, details, field_dice, presentation, roste
         add(f"character_{fact.field}", character_fact_region(fact),
             slot=fact.slot, side=fact.side, identity=fact.json_value(),
             basis="calibrated_sample_envelope")
+    if opponent_row is not None:
+        add("opponent_row", OPPONENT_ROW_REGION, side="opponent",
+            identity=opponent_row.as_dict(), basis="unbound_row_envelope")
     if transition_band is not None:
         add("transition_band", (150/772, 167/360, 620/772, 193/360),
             identity=transition_band, basis="calibrated_band_appearance")
@@ -181,6 +185,8 @@ class SpatialLog:
                     and e["side"] == value.get("actor_side")
                     and e["identity"] == value.get("value")
                 ]
+            if obs.get("kind") == "opponent_row":
+                candidates = [e for e in candidates if e["kind"] == "opponent_row"]
             ids = [e["id"] for e in candidates if covered(e)]
             self.observation_elements[match_id, obs["id"]] = ids
             self.write(dict(record="observation_link", match_id=match_id, observation_id=obs["id"],

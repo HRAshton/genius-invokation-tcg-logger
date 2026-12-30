@@ -18,7 +18,8 @@ from .action_ui import (
 from .battle import BattleCounterDetector
 from .catalog import CardCatalog
 from .character_tracking import CharacterFact
-from .character_vision import UNKNOWN_CAPACITIES, observe_character_state
+from .character_vision import UNKNOWN_CAPACITIES, observe_character_frame
+from .opponent_row import OpponentRow
 from .presence import (
     active_content_bounds,
     detect_tcg_presence,
@@ -67,6 +68,7 @@ class FrameAnalysis:
     character_state: tuple[CharacterFact, ...] = ()
     action_controls: tuple[ActionControl, ...] = ()
     transition_band: TransitionBand | None = None
+    opponent_row: OpponentRow | None = None
 
 
 class StreamFrameAnalyzer:
@@ -249,6 +251,7 @@ class StreamFrameAnalyzer:
         character_state: tuple[CharacterFact, ...] = ()
         action_controls: tuple[ActionControl, ...] = ()
         transition_band: TransitionBand | None = None
+        opponent_row: OpponentRow | None = None
         if (
             field_view
             and not tall_layout
@@ -268,13 +271,19 @@ class StreamFrameAnalyzer:
                 blocked=blocked or bool(banner and banner.get("verified")),
             )
             if not blocked:
-                character_state = observe_character_state(
+                character_state, opponent_row = observe_character_frame(
                     phone, capacities=self.character_energy_capacities,
                     opponent_capacities=self.opponent_energy_capacities,
                     settled_opponent=opponent_settled,
                 )
         else:
             self._opponent_field.reset()
+        # Do not apply fixed three-slot identity candidates to a row whose
+        # visible positions have not been bound to persistent slots.
+        if opponent_row is not None and character_roster is not None:
+            character_roster = [
+                item for item in character_roster if item.get("actor_side") != "opponent"
+            ]
         spatial = None
         if self.spatial:
             from .spatial import frame_elements, source_crop
@@ -286,6 +295,7 @@ class StreamFrameAnalyzer:
                 character_state=character_state,
                 action_controls=action_controls,
                 transition_band=transition_band,
+                opponent_row=opponent_row,
                 phase_score=phase_score,
                 crop=source_crop(frame, presence.viewport, content_bounds), zoom=self.crop_zoom,
                 source_size=(frame.shape[1], frame.shape[0]),
@@ -308,4 +318,5 @@ class StreamFrameAnalyzer:
             character_state=character_state,
             action_controls=action_controls,
             transition_band=transition_band,
+            opponent_row=opponent_row,
         )

@@ -227,6 +227,7 @@ def run_stream_logger(
                 recorder.record_field_dice(at_ms, analysis.field_dice, frame)
             if recorder is not None:
                 recorder.record_character_state(at_ms, analysis.character_state, frame)
+                recorder.record_opponent_row(at_ms, analysis.opponent_row, frame)
             if recorder is not None and analysis.character_roster is not None:
                 recorder.record_character_roster(at_ms, analysis.character_roster, frame)
             if recorder is not None and analysis.action_hand is not None:

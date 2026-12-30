@@ -24,6 +24,7 @@ from .hand_identity import (
 )
 from .ledger import LedgerWriter, verify_bundle
 from .media import save_array_frame
+from .opponent_row import OPPONENT_ROW_REGION, OpponentRow, OpponentRowTracker
 from .proof import build_live_proof_package, file_sha256
 from .trackers import BattleCounterTracker, FieldDiceTracker, HandSampleTracker, dice_delta
 
@@ -152,6 +153,7 @@ class MatchRecorder:
         self.current_battle_round_starts = 0
         self._battle_counter = BattleCounterTracker()
         self._character_state = CharacterStateTracker(max_gap_ms=max(750, round(2000 / fps)))
+        self._opponent_row = OpponentRowTracker(max_gap_ms=max(750, round(2000 / fps)))
         self._positive_auras_seen: dict[tuple[str, int], set[str]] = {}
         self._field_dice = FieldDiceTracker(max_gap_ms=max(750, round(2000 / fps)))
         self._last_roster_observation_ms = -10_000
@@ -199,6 +201,7 @@ class MatchRecorder:
             "large card presentations and unresolved visual fingerprints",
             "field character fingerprints and catalog-backed English identities",
             "debounced HP and active slots on calibrated three-slot phone action fields",
+            "unbound visible one-, two- and four-card opponent rows",
             "catalog-bound three-slot energy and positive-only elemental icon observations",
         ]
         unavailable_coverage = [
@@ -611,6 +614,32 @@ class MatchRecorder:
                 # A confirmed defeat starts a new observation lifetime.
                 # This is not an assertion that any specific aura was removed.
                 self._positive_auras_seen.pop((fact.side, fact.slot), None)
+
+    def record_opponent_row(
+        self, at_ms: int, row: OpponentRow | None, frame: np.ndarray | None = None,
+    ) -> None:
+        if self.closed:
+            return
+        previous_at_ms = self._opponent_row.previous_at_ms
+        confirmed = self._opponent_row.push(at_ms, row)
+        if confirmed is None:
+            return
+        self.record_proof_frame(at_ms, frame)
+        value = confirmed.as_dict()
+        evidence = self.writer.observe(
+            at_ms=at_ms, kind="opponent_row",
+            value={**value, "previous_sample_ms": previous_at_ms},
+            confidence=0.8, detector="opponent-row-two-sample-v1",
+            region=list(OPPONENT_ROW_REGION) if frame is not None else None,
+        )
+        self._journal("observation", at_ms, {
+            "match_id": self.match_id, "kind": "opponent_row", "evidence": evidence,
+        })
+        self._append(
+            at_ms=at_ms, kind="observation_unresolved", actor=self.opponent_id,
+            payload={"category": "opponent_row", "reason": "stable_identity_unverified", **value},
+            confidence=0.8, evidence=[evidence],
+        )
 
     def record_character_roster(
         self,
@@ -1386,6 +1415,7 @@ class MatchRecorder:
             **common,
         )
         self._character_state.reset_side("opponent")
+        self._opponent_row.reset()
         self._positive_auras_seen = {
             key: value for key, value in self._positive_auras_seen.items() if key[0] != "opponent"
         }

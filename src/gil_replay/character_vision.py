@@ -9,6 +9,7 @@ from . import phone_widgets as widgets
 from .action_ui import observe_turn_hint
 from .character_tracking import AURA_ELEMENTS, CharacterFact, Side
 from .live_table import observe_active_slot
+from .opponent_row import OpponentRow
 from .phone_enemy import observe as observe_enemy
 from .video_auras import read_aura
 from .video_energy import read_energy
@@ -187,38 +188,40 @@ def positive_aura_facts(
     return tuple(facts)
 
 
-def observe_character_state(
+def observe_character_frame(
     frame: np.ndarray, *, capacities: tuple[int | None, ...] = UNKNOWN_CAPACITIES,
     opponent_capacities: tuple[int | None, ...] = UNKNOWN_CAPACITIES,
     settled_opponent: bool = False,
-) -> tuple[CharacterFact, ...]:
-    """Read visible facts on a positively identified settled phone field."""
+) -> tuple[tuple[CharacterFact, ...], OpponentRow | None]:
+    """Read stable-slot facts and unbound PvE rows from the same detection."""
     if not widgets.valid(frame):
-        return ()
+        return (), None
     local = bool(widgets.turn_indicator(frame))
     opponent = not local and settled_opponent and observe_turn_hint(frame) == "opponent"
     if not local and not opponent:
-        return ()
+        return (), None
     if (
         (local and not widgets.settled_action_frame(frame))
         or widgets.card_panel(frame)
         or widgets.character_detail_panel(frame)
         or widgets.forced_selection(frame) is not None
     ):
-        return ()
-    enemy = opponent_facts(observe_enemy(frame))
-    if opponent and (
+        return (), None
+    observation = observe_enemy(frame)
+    enemy = opponent_facts(observation)
+    unbound = OpponentRow.from_observation(observation)
+    if opponent and unbound is None and (
         sum(f.field == "hp" for f in enemy) != 3
         or sum(f.field == "active" for f in enemy) != 1
     ):
-        return ()
+        return (), None
     facts = list(enemy)
     facts.extend(positive_aura_facts(frame, "opponent", enemy))
     facts.extend(opponent_energy_facts(frame, enemy, opponent_capacities))
     active = observe_active_slot(frame, CENTERS)
     slot = active["slot"]
     if not active["verified"] or type(slot) is not int or not 0 <= slot < 3:
-        return () if opponent else tuple(facts)
+        return ((), None) if opponent else (tuple(facts), unbound)
     gray = widgets.gray(frame)
     hp = [
         0 if widgets.defeated(frame, center) else widgets.hp(
@@ -238,5 +241,18 @@ def observe_character_state(
         facts.extend(positive_aura_facts(frame, "player", own))
     elif opponent:
         # The stricter opponent gate needs both rows, not a partial one.
-        return ()
-    return tuple(facts)
+        return (), None
+    return tuple(facts), unbound
+
+
+def observe_character_state(
+    frame: np.ndarray, *, capacities: tuple[int | None, ...] = UNKNOWN_CAPACITIES,
+    opponent_capacities: tuple[int | None, ...] = UNKNOWN_CAPACITIES,
+    settled_opponent: bool = False,
+) -> tuple[CharacterFact, ...]:
+    """Compatibility projection for consumers of stable character facts."""
+    facts, _ = observe_character_frame(
+        frame, capacities=capacities, opponent_capacities=opponent_capacities,
+        settled_opponent=settled_opponent,
+    )
+    return facts
