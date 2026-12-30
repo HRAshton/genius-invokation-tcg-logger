@@ -13,7 +13,14 @@ from . import __version__
 from .atomic_files import atomic_write_bytes
 from .auto import build_auto_bundle
 from .catalog import CardCatalog
-from .evaluation import EvaluationError, _safe_relative, _sha256, evaluate_dataset, load_annotations
+from .evaluation import (
+    EvaluationError,
+    _observation_metrics,
+    _safe_relative,
+    _sha256,
+    evaluate_dataset,
+    load_annotations,
+)
 from .ledger import verify_bundle
 
 
@@ -25,8 +32,11 @@ def _validate_policy(policy: dict[str, Any]) -> None:
     if not isinstance(policy, dict) or policy.get("schema_version") != 1:
         raise EvaluationError("Acceptance policy requires schema_version 1")
     targets = policy.get("targets")
-    if not isinstance(targets, dict) or not targets:
-        raise EvaluationError("Acceptance policy requires nonempty targets")
+    observation_targets = policy.get("observation_targets", {})
+    if not isinstance(targets, dict) or not isinstance(observation_targets, dict) or not (
+        targets or observation_targets
+    ):
+        raise EvaluationError("Acceptance policy requires targets or observation_targets")
     allowed = {
         "min_precision", "min_recall", "min_exact_name_accuracy", "max_unresolved_rate",
         "min_expected_events", "min_identity_expected",
@@ -44,6 +54,16 @@ def _validate_policy(policy: dict[str, Any]) -> None:
                     raise EvaluationError(f"Sample minima must be positive integers: {scope}.{name}")
             elif limit > 1:
                 raise EvaluationError(f"Rate limits must be between zero and one: {scope}.{name}")
+    for kind, limits in observation_targets.items():
+        if not isinstance(kind, str) or not kind or not isinstance(limits, dict) or not limits:
+            raise EvaluationError("Invalid observation target")
+        for name, limit in limits.items():
+            if (name not in ("min_precision", "min_recall", "max_unknown_rate", "min_expected")
+                    or isinstance(limit, bool) or not isinstance(limit, int | float)
+                    or not math.isfinite(limit) or limit < 0
+                    or (name == "min_expected" and (type(limit) is not int or limit < 1))
+                    or (name != "min_expected" and limit > 1)):
+                raise EvaluationError(f"Invalid observation limit: {kind}.{name}")
 
 
 def acceptance_result(evaluation: dict[str, Any], policy: dict[str, Any]) -> dict[str, Any]:
@@ -67,6 +87,16 @@ def acceptance_result(evaluation: dict[str, Any], policy: dict[str, Any]) -> dic
                 direction == "max" and actual > limit
             ):
                 failures.append(f"{scope}.{name}: observed {actual!r}, required {limit}")
+    for kind, limits in policy.get("observation_targets", {}).items():
+        values = evaluation.get("observation_metrics", {}).get("per_kind", {}).get(kind)
+        for name, limit in limits.items():
+            metric = name.split("_", 1)[1]
+            actual = (values["true_positives"] + values["false_negatives"]
+                      if values and metric == "expected" else values.get(metric) if values else None)
+            if actual is None or (name.startswith("min_") and actual < limit) or (
+                name.startswith("max_") and actual > limit
+            ):
+                failures.append(f"observation.{kind}.{name}: observed {actual!r}, required {limit}")
     return {"passed": not failures, "failures": failures, "policy": policy}
 
 
@@ -114,8 +144,14 @@ def run_benchmark(
             raise EvaluationError(f"{fixture_id}: missing annotated round count")
         events = expected.get("events", [])
         kinds = expected.get("scored_kinds", [])
-        if not isinstance(events, list) or not isinstance(kinds, list) or not (events or kinds):
+        observations = expected.get("observations", [])
+        observation_kinds = expected.get("scored_observation_kinds", [])
+        if (not isinstance(events, list) or not isinstance(kinds, list)
+                or not isinstance(observations, list) or not isinstance(observation_kinds, list)
+                or not (events or kinds or observations or observation_kinds)):
             raise EvaluationError(f"{fixture_id}: declare scored events or explicit negative kinds")
+        _observation_metrics(observations, [], observation_kinds,
+                             expected.get("unknown_observation_paths", {}))
         for event in events:
             if not isinstance(event, dict) or not isinstance(event.get("kind"), str) or not event["kind"]:
                 raise EvaluationError(f"{fixture_id}: invalid event annotation")

@@ -185,6 +185,61 @@ def _match_events(expected, predictions):
     return assignments
 
 
+def _observation_metrics(expected: Any, predictions: Any, scored: Any, unknown_paths: Any) -> dict[str, Any]:
+    """Score explicitly annotated observations independently of Replay events.
+
+    Unknown paths are relative to the observation value. Missing and null
+    fields count as unknown only when the dataset explicitly requests them.
+    """
+    if not isinstance(expected, list) or not isinstance(predictions, list):
+        raise EvaluationError("Observation annotations and predictions must be lists")
+    if not isinstance(scored, list) or any(not isinstance(k, str) or not k for k in scored):
+        raise EvaluationError("scored_observation_kinds must contain nonempty strings")
+    if not isinstance(unknown_paths, dict) or any(
+        not isinstance(k, str) or not isinstance(paths, list)
+        or any(not isinstance(p, str) or not p or any(not part for part in p.split('.')) for p in paths)
+        for k, paths in unknown_paths.items()
+    ):
+        raise EvaluationError("Invalid unknown_observation_paths")
+    annotations = []
+    for item in expected:
+        if (not isinstance(item, dict) or not isinstance(item.get("kind"), str)
+                or not item["kind"] or type(item.get("at_ms")) is not int or item["at_ms"] < 0
+                or type(item.get("tolerance_ms", 750)) is not int
+                or item.get("tolerance_ms", 750) < 0 or "value" not in item):
+            raise EvaluationError("Invalid observation annotation")
+        annotations.append({"kind": item["kind"], "at_ms": item["at_ms"],
+                            "tolerance_ms": item.get("tolerance_ms", 750),
+                            "payload": {"value": item["value"], **(
+                                {"detector": item["detector"]} if "detector" in item else {})}})
+    kinds = set(scored) | {item["kind"] for item in annotations}
+    selected = [item for item in predictions if item.get("kind") in kinds]
+    normalized = [{"kind": item["kind"], "at_ms": item["at_ms"],
+                   "payload": {"value": item["value"], "detector": item["detector"]}}
+                  for item in selected]
+    matches = _match_events(annotations, normalized)
+    result: dict[str, Any] = {}
+    for kind in sorted(kinds):
+        expected_count = sum(item["kind"] == kind for item in annotations)
+        actual = [item for item in selected if item["kind"] == kind]
+        tp = sum(annotations[i]["kind"] == kind for i in matches)
+        unknown = total = 0
+        for item in actual:
+            for path in unknown_paths.get(kind, []):
+                value = item["value"]
+                for part in path.split('.'):
+                    value = value.get(part) if isinstance(value, dict) else None
+                total += 1
+                unknown += value is None
+        result[kind] = {"true_positives": tp, "false_positives": len(actual) - tp,
+                        "false_negatives": expected_count - tp,
+                        "precision": round(tp / len(actual), 6) if actual else None,
+                        "recall": round(tp / expected_count, 6) if expected_count else None,
+                        "unknown_fields": unknown, "scored_fields": total,
+                        "unknown_rate": round(unknown / total, 6) if total else None}
+    return result
+
+
 def evaluate_dataset(
     annotations: dict[str, Any],
     bundle_root: Path,
@@ -206,6 +261,8 @@ def evaluate_dataset(
     overall = _blank_metrics()
     by_detector: dict[str, dict[str, int]] = defaultdict(_blank_metrics)
     by_video: dict[str, dict[str, int]] = {}
+    observation_by_video: dict[str, dict[str, Any]] = {}
+    observation_totals: dict[str, dict[str, int]] = {}
     seen_fixture_ids: set[str] = set()
 
     for fixture in fixtures:
@@ -257,6 +314,21 @@ def evaluate_dataset(
             continue
 
         expected = fixture.get("expected", {})
+        if "observations" in expected or "scored_observation_kinds" in expected:
+            observation_metrics = _observation_metrics(
+                expected.get("observations", []), bundle.get("observations", []),
+                expected.get("scored_observation_kinds", []),
+                expected.get("unknown_observation_paths", {}),
+            )
+            observation_by_video[fixture_id] = observation_metrics
+            for kind, values in observation_metrics.items():
+                totals = observation_totals.setdefault(kind, dict.fromkeys(
+                    ("true_positives", "false_positives", "false_negatives", "unknown_fields", "scored_fields"), 0
+                ))
+                for key in totals:
+                    totals[key] += values[key]
+                if values["false_positives"] or values["false_negatives"]:
+                    semantic_errors.append(f"{fixture_id}: observation mismatch for {kind}")
         final_state = bundle.get("final_state", {})
         # V4 leaves the round unknown before the first recorded transition.
         # Annotation round_count is recording-relative, not the absolute game round.
@@ -339,6 +411,15 @@ def evaluate_dataset(
         by_video[fixture_id] = fixture_metrics
         _add_metrics(overall, fixture_metrics)
 
+    observation_summary = {}
+    for kind, values in sorted(observation_totals.items()):
+        tp, fp, fn = (values[key] for key in ("true_positives", "false_positives", "false_negatives"))
+        fields = values["scored_fields"]
+        observation_summary[kind] = {
+            **values, "precision": round(tp / (tp + fp), 6) if tp + fp else None,
+            "recall": round(tp / (tp + fn), 6) if tp + fn else None,
+            "unknown_rate": round(values["unknown_fields"] / fields, 6) if fields else None,
+        }
     semantic_errors = state_errors + semantic_errors
     return {
         "valid": not integrity_errors and not semantic_errors,
@@ -349,6 +430,7 @@ def evaluate_dataset(
         "semantic_errors": semantic_errors,
         "state_errors": state_errors,
         "warnings": warnings,
+        "observation_metrics": {"per_kind": observation_summary, "per_video": observation_by_video},
         "metrics": {
             "overall": _finish_metrics(overall),
             "per_detector": {

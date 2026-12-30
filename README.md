@@ -29,12 +29,18 @@ Implemented now:
   draws, elemental tuning, and explicitly unresolved unexplained removals;
 - session summaries with analyzed-frame/media/elapsed counts, effective FPS,
   processing realtime factor, peak RSS, and pinned catalog provenance.
+- Replay v4 character HP, energy, active-slot and positive aura observations
+  on supported layouts, plus passive field tracking and optional calibrated
+  item, panel, complete-aura and combat-indicator profiles.
+
+See [roadmap implementation and validation](docs/roadmap-completion.md) for
+coverage, measured limitations and outstanding real-match acceptance.
 
 `card_played` is automatic only when the presentation and a unique catalog
 visual identity are both confirmed. Without a visual index, the same frame is
-stored as `observation_unresolved` with its fingerprint and candidates. Damage,
-HP/energy, character switches, generic discards and effects are not yet
-automatic. Schema 3
+stored as `observation_unresolved` with its fingerprint and candidates. Combat
+indicators require a reviewed calibration and do not apply inferred HP deltas.
+Generic discards and causal effect reconstruction remain unresolved. Replay v4
 requires every confirmed card's catalog-derived English name, `card_type`, and
 `card_subtypes`; the log never guesses them from localized card text.
 

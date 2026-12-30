@@ -1,5 +1,9 @@
 # Roadmap branch review
 
+For the subsequent implementation and current limitations, see
+[roadmap completion](roadmap-completion.md). This review records the earlier
+Batch 1 baseline.
+
 Reviewed `feat/roadmap-tracking` at `c37a372` against the supplied GIL
 development requirements. The branch contains a substantial Batch 1
 implementation and synthetic coverage. The checklist is an engineering
