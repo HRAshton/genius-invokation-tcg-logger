@@ -15,6 +15,7 @@ from .card_vision import match_face
 from .catalog import CardCatalog
 from .character_items import ItemKind, ItemObservation
 from .character_tracking import Side
+from .digit_reader import read_masked_number
 from .field_objects import Zone, _matches, observe_zones
 from .phone_widgets import valid
 
@@ -25,6 +26,18 @@ Box = tuple[int, int, int, int]
 class CountRegion:
     box: Box
     references: dict[int, np.ndarray]
+    digit_masks: dict[int, list[np.ndarray]] | None = None
+    threshold: int = 200
+    bright: bool = True
+    min_score: float = .8
+    min_margin: float = .05
+
+
+def count_mask(tile: np.ndarray, threshold: int, bright: bool) -> np.ndarray:
+    import cv2
+
+    gray = cv2.cvtColor(tile, cv2.COLOR_RGB2GRAY)
+    return ((gray >= threshold) if bright else (gray <= threshold)).astype(np.uint8) * 255
 
 
 @dataclass(frozen=True)
@@ -50,6 +63,11 @@ def _count(frame: np.ndarray, region: CountRegion | None) -> int | None:
     if x < 0 or y < 0 or w <= 0 or h <= 0 or x+w > 772 or y+h > 360:
         return None
     tile = frame[y:y+h, x:x+w]
+    if region.digit_masks is not None:
+        reading = read_masked_number(count_mask(tile, region.threshold, region.bright),
+                                      region.digit_masks, min_score=region.min_score,
+                                      min_margin=region.min_margin)
+        return reading.value
     counts = [n for n, ref in region.references.items()
               if type(n) is int and n >= 0 and _matches(tile, ref)]
     return counts[0] if len(counts) == 1 else None

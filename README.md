@@ -35,6 +35,8 @@ Implemented now:
 
 See [roadmap implementation and validation](docs/roadmap-completion.md) for
 coverage, measured limitations and outstanding real-match acceptance.
+See [observation traces and visual recognition](docs/trace-and-visual-roadmap.md)
+for trace options, compatibility and the current validation plan.
 The [offline Ollama experiment](docs/ollama-vlm-probe.md) describes bounded
 frame-routing tests on local recordings.
 

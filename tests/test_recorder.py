@@ -1572,6 +1572,9 @@ class MatchContextTests(unittest.TestCase):
                 ]
 
             recorder.record_character_roster(1000, roster("Dvalin", "2502"))
+            # A slot can have votes before it has a promoted identity.
+            recorder._roster_vote_history[("opponent", 1)] = [{"entity_id": "pending"}]
+            recorder._roster_vote_history[("player", 1)] = [{"entity_id": "retained"}]
             second = {
                 "index": 2,
                 "total": 2,
@@ -1581,6 +1584,8 @@ class MatchContextTests(unittest.TestCase):
             }
             recorder.record_battle_counter(2000, second)
             recorder.record_battle_counter(3000, second)
+            self.assertNotIn(("opponent", 1), recorder._roster_vote_history)
+            self.assertIn(("player", 1), recorder._roster_vote_history)
             opponent_character = list(
                 recorder.writer.state["players"]["opponent"]["characters"].values()
             )[0]

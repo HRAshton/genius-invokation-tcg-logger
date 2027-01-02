@@ -14,7 +14,7 @@ from typing import Any, cast
 import numpy as np
 from PIL import Image
 
-from .character_item_vision import Box, CountRegion, ItemZone
+from .character_item_vision import Box, CountRegion, ItemZone, count_mask
 from .character_items import ItemKind
 from .character_tracking import Side
 
@@ -125,8 +125,29 @@ class LocalImageReferences:
 def _counts(value: Any, images: LocalImageReferences) -> CountRegion | None:
     if value is None:
         return None
-    row = _fields(value, {"box", "references"}, "count region")
+    row = _fields(value, {"box", "references", "digits"}, "count region")
     box = parse_box(row.get("box"))
+    if "digits" in row:
+        if "references" in row:
+            raise ItemProfileError("Choose references or digits for a count region")
+        config = _fields(row["digits"], {"templates", "threshold", "bright",
+                                         "min_score", "min_margin"}, "digit profile")
+        threshold, bright = config.get("threshold"), config.get("bright")
+        score, margin = config.get("min_score"), config.get("min_margin")
+        if (type(threshold) is not int or not 0 <= threshold <= 255 or type(bright) is not bool
+                or not isinstance(score, int | float) or isinstance(score, bool) or not 0 <= score <= 1
+                or not isinstance(margin, int | float) or isinstance(margin, bool) or not 0 < margin <= 1):
+            raise ItemProfileError("Invalid digit profile thresholds")
+        templates = config.get("templates")
+        if not isinstance(templates, dict) or set(templates) != set("0123456789"):
+            raise ItemProfileError("Expected templates for all ten digits")
+        masks = {}
+        for digit, paths in templates.items():
+            if not re.fullmatch(r"[0-9]", digit) or not isinstance(paths, list) or not 1 <= len(paths) <= 4:
+                raise ItemProfileError("Invalid digit templates")
+            masks[int(digit)] = [count_mask(images.load(path, box), threshold, bright)
+                                 for path in paths]
+        return CountRegion(box, {}, masks, threshold, bright, float(score), float(margin))
     references = row.get("references")
     if not isinstance(references, dict) or not 1 <= len(references) <= 100:
         raise ItemProfileError("Count references must be a nonempty object")

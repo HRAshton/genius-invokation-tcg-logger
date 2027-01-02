@@ -27,6 +27,7 @@ from .evaluation import evaluate_dataset, load_annotations
 from .journal import JournalError, recover_journal
 from .ledger import verify_bundle
 from .media import extract_frame, frame_filename, probe_video, sample_times
+from .observation_trace import read_trace
 from .proof import build_proof_package, verify_proof_package
 from .raw_catalog import adapt_raw_catalog
 from .report import build_report, load_timeline, timeline_times
@@ -248,6 +249,7 @@ def stream_log(args: argparse.Namespace) -> int:
         catalog=catalog,
         proof_reports=not args.no_proof_report,
         spatial_log=args.spatial_log,
+        trace_level=args.trace_level,
         **(profiles.stream_kwargs() if profiles else {}),
         boundary_config=BoundaryConfig(
             enter_score=args.enter_score,
@@ -258,6 +260,21 @@ def stream_log(args: argparse.Namespace) -> int:
     )
     print(json.dumps(result, indent=2, ensure_ascii=False))
     return 2 if result.get("proof_failures") else 0
+
+
+def trace_command(args: argparse.Namespace) -> int:
+    for record in read_trace(Path(args.trace), kinds=set(args.kind) if args.kind else None,
+                             start_ms=args.start_ms, end_ms=args.end_ms):
+        if args.object and args.object not in json.dumps(record, ensure_ascii=False):
+            continue
+        if args.format == "jsonl":
+            print(json.dumps(record, ensure_ascii=False, separators=(",", ":")))
+        else:
+            detail = {k: v for k, v in record.items()
+                      if k not in {"schema_version", "match_id", "id", "seq", "kind", "at_ms"}}
+            print(f"{record['at_ms']:>9} ms  {record['kind']:<22} "
+                  f"{json.dumps(detail, ensure_ascii=False, separators=(',', ':'))}")
+    return 0
 
 
 def recover_journal_command(args: argparse.Namespace) -> int:
@@ -518,6 +535,8 @@ def build_parser() -> argparse.ArgumentParser:
     )
     stream_parser.add_argument("--spatial-log", action="store_true",
                                help="Write per-frame spatial evidence and ledger links")
+    stream_parser.add_argument("--trace-level", choices=("normal", "detailed", "debug"),
+                               default="normal", help="Optional companion observation trace")
     _add_calibration_arguments(stream_parser)
     stream_parser.add_argument("--inactivity-timeout", type=float,
                                help="Seconds without a decoded frame; 0 disables (live default: 30)")
@@ -538,6 +557,15 @@ def build_parser() -> argparse.ArgumentParser:
     recovery_parser.add_argument("journal", help="Path to a session NDJSON journal")
     recovery_parser.add_argument("--out", required=True, help="New recovery JSON report")
     recovery_parser.set_defaults(handler=recover_journal_command)
+
+    trace_parser = subparsers.add_parser("trace", help="Read a companion observation trace")
+    trace_parser.add_argument("trace")
+    trace_parser.add_argument("--kind", action="append", help="Record kind, repeatable")
+    trace_parser.add_argument("--start-ms", type=int)
+    trace_parser.add_argument("--end-ms", type=int)
+    trace_parser.add_argument("--object", help="Match a literal object or side identifier")
+    trace_parser.add_argument("--format", choices=("text", "jsonl"), default="text")
+    trace_parser.set_defaults(handler=trace_command)
 
     evaluate_parser = subparsers.add_parser(
         "evaluate", help="Compare sealed bundles with a versioned golden annotation dataset"

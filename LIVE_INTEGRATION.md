@@ -20,9 +20,36 @@ be installed independently using `pip install ./GIL`.
   `verified_scope` lists the verified fields. Unknown values carry reasons.
   `transition` reports differences between verified endpoints without claiming
   which action caused them.
+- `field_stream.observe_field_sequence(frames, **geometry)` accepts two or
+  more fresh RGB frames. Dice positions, active slot, own status and enemy HP
+  must agree across frames. Disagreements remain unknown. Callers should
+  collect distinct capture timestamps and use the same roster geometry as
+  `observe_field`. The returned `verified_scope` covers roster, active and
+  dice only.
 - `field_objects` accepts explicit zone and inspection references. Unknown
   occupied objects produce inspection requests. The host controls panel opening
   and closing. Object identity and usage counts require their own evidence.
+
+## Spatial evidence
+
+The stream logger accepts `--spatial-log` to write a local
+`SESSION.spatial.ndjson` sidecar. Each frame records recognized regions in
+original source pixels, with frame-local element IDs. Separate links refer
+to the main replay's match ID, observation ID and event sequence. Missing
+timestamps and unsupported regions remain unlinked. The sidecar is outside
+the replay seal.
+
+`observe_field(..., include_spatial=True)` exposes recognized phone-field
+dice, characters, supports and summons in the same pixel format. The
+`basis` field distinguishes calibrated slots and sample regions from detected
+vertical card edges. These regions may help a controller choose coordinates.
+They do not independently verify clickability or action success. Unknown
+objects remain unknown. Navigation controls are available through
+`encounter_ui.observe(..., sections=["controls"])`.
+
+Spatial logging is opt-in because screen classification and per-frame writes
+add processing time. Measure it on the target capture before enabling it
+for a timed match.
 
 ## Limits
 
