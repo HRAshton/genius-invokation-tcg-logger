@@ -35,6 +35,8 @@ Implemented now:
 
 See [roadmap implementation and validation](docs/roadmap-completion.md) for
 coverage, measured limitations and outstanding real-match acceptance.
+The [offline Ollama experiment](docs/ollama-vlm-probe.md) describes bounded
+frame-routing tests on local recordings.
 
 `card_played` is automatic only when the presentation and a unique catalog
 visual identity are both confirmed. Without a visual index, the same frame is
